@@ -1,6 +1,12 @@
 .vc-transform {
   width: 380px;
 }
+.vc-modfields {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 4px;
+}
 .vc-form__row {
   display: flex;
   align-items: center;

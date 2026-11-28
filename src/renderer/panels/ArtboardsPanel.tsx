@@ -1,4 +1,6 @@
 import { useState } from 'react';
+import { sendArtboardToSpaceOf } from '../documents/spaceActions';
+import { MenuPopup, type MenuEntry } from '../components/Menu';
 import { getActiveSpace, setUnits, type Units } from '../../core';
 import { activeArtboardOf, deleteArtboardOf, duplicateArtboardOf, fitToArtwork, fitToSelection, moveArtboardTo, newArtboardIn, renameArtboardOf, shiftArtboard } from '../app/artboardActions';
 import { useUi } from '../app/store';
@@ -22,6 +24,7 @@ export function ArtboardsPanel() {
   const setActive = useUi((s) => s.setActiveArtboard);
   const openArrange = useUi((s) => s.openArrangeDialog);
   const [renaming, setRenaming] = useState<string | null>(null);
+  const [sendAnchor, setSendAnchor] = useState<DOMRect | null>(null);
   const [over, setOver] = useState<{ id: string; after: boolean } | null>(null);
   const session = documents.active?.session;
   if (!session) return null;
@@ -32,6 +35,22 @@ export function ArtboardsPanel() {
   const index = current ? space.artboards.findIndex((a) => a.id === current.id) : -1;
   const hasSelection = session.selection.spaceId === space.id && session.selection.ids.length > 0;
   const many = space.artboards.length > 1;
+  const others = session.document.spaces.filter((s) => s.id !== space.id);
+
+  /** "Enviar a un Espacio": move or copy the artboard to another Space, or to a new one. */
+  const sendEntries = (): MenuEntry[] => {
+    const board = current;
+    if (!board) return [];
+    const targets = (mode: 'copy' | 'move'): MenuEntry[] => [
+      ...others.map((s) => ({ id: `${mode}-${s.id}`, label: s.name, icon: 'space-move-to' as const, onSelect: () => sendArtboardToSpaceOf(session, board.id, s.id, mode) })),
+      ...(others.length > 0 ? [{ type: 'separator' as const, id: `${mode}-sep` }] : []),
+      { id: `${mode}-new`, label: t('space.moveToNew'), icon: 'space-add' as const, onSelect: () => sendArtboardToSpaceOf(session, board.id, 'new', mode) },
+    ];
+    return [
+      { id: 'send-move', label: t('artboards.sendMove'), icon: 'space-move-to', disabled: !many, submenu: targets('move') },
+      { id: 'send-copy', label: t('artboards.sendCopy'), icon: 'artboard-duplicate', submenu: targets('copy') },
+    ];
+  };
 
   const button = (testId: string, icon: Parameters<typeof Icon>[0]['id'], tooltip: string, disabled: boolean, onClick: () => void) => (
     <button type="button" className="vc-pbutton vc-pbutton--icon" data-testid={testId} {...tip(tooltip)} disabled={disabled} onClick={onClick}>
@@ -121,6 +140,9 @@ export function ArtboardsPanel() {
         {button('artboards-new', 'artboard-new', t('artboards.new'), false, () => newArtboardIn(session))}
         {button('artboards-duplicate', 'artboard-duplicate', t('artboards.duplicate'), !current, () => current && duplicateArtboardOf(session, current.id))}
         {button('artboards-arrange', 'artboard-rearrange', t('artboards.arrange'), !many, openArrange)}
+        <button type="button" className="vc-pbutton vc-pbutton--icon" data-testid="artboards-send" {...tip(t('artboards.send'))} disabled={!current} onClick={(e) => setSendAnchor(e.currentTarget.getBoundingClientRect())}>
+          <Icon id="space-move-to" size={16} />
+        </button>
         {button('artboards-fit-art', 'artboard-fit-art', t('artboards.fitArt'), !current, () => current && fitToArtwork(session, current.id))}
         {button('artboards-fit-selection', 'artboard-fit-selection', t('artboards.fitSelection'), !current || !hasSelection, () => current && fitToSelection(session, current.id))}
         <span style={{ flex: 1 }} />
@@ -128,6 +150,7 @@ export function ArtboardsPanel() {
         {button('artboards-down', 'chevron-down', t('artboards.moveDown'), index < 0 || index >= space.artboards.length - 1, () => current && shiftArtboard(session, current.id, 1))}
         {button('artboards-delete', 'artboard-delete', t('artboards.delete'), !many, () => current && deleteArtboardOf(session, current.id))}
       </div>
+      {sendAnchor && <MenuPopup entries={sendEntries()} anchor={{ rect: sendAnchor, placement: 'right' }} onClose={() => setSendAnchor(null)} />}
     </div>
   );
 }

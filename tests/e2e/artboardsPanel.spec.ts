@@ -111,4 +111,33 @@ test.describe('Panel Mesas de trabajo', () => {
     await page.keyboard.press('Shift+O');
     await expect(page.getByTestId('artboard-move-art')).toHaveAttribute('aria-pressed', 'true');
   });
+
+  test('"Enviar a un Espacio": copies or moves the board to a new Space, and undoes in one step', async () => {
+    const { page } = ctx;
+    await page.reload();
+    await page.waitForSelector('[data-testid="titlebar"]');
+    await page.locator('[data-panel="artboards"]').first().click();
+    await page.getByTestId('artboards-new').click();
+    await expect(rows(page)).toHaveCount(2);
+    await expect(page.getByTestId('space-tab')).toHaveCount(1);
+    // Copy: the source keeps both boards and a new Space appears.
+    await page.getByTestId('artboards-send').click();
+    await page.getByRole('menuitem', { name: /Copiar a Espacio/ }).hover();
+    await page.getByRole('menuitem', { name: /Nuevo Espacio/ }).click();
+    await expect(page.getByTestId('space-tab')).toHaveCount(2);
+    await expect(rows(page)).toHaveCount(2);
+    // Move: the board leaves the source Space.
+    await page.getByTestId('artboards-send').click();
+    await page.getByRole('menuitem', { name: /Mover a Espacio/ }).hover();
+    await page.getByRole('menuitem', { name: /Nuevo Espacio/ }).click();
+    await expect(page.getByTestId('space-tab')).toHaveCount(3);
+    await expect(rows(page)).toHaveCount(1);
+    // With one board left, moving is not offered.
+    await page.getByTestId('artboards-send').click();
+    await expect(page.getByRole('menuitem', { name: /Mover a Espacio/ })).toHaveClass(/disabled/);
+    await page.keyboard.press('Escape');
+    await page.keyboard.press('Control+z');
+    await expect(page.getByTestId('space-tab')).toHaveCount(2);
+    await expect(rows(page)).toHaveCount(2);
+  });
 });

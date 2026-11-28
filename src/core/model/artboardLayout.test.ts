@@ -139,3 +139,87 @@ describe('duplicateArtboard', () => {
     expect(space().layers[0]!.children).toHaveLength(1);
   });
 });
+
+describe('sendArtboardToSpace', () => {
+  /** Two Spaces: the first with two artboards and one object on each, the second with one artboard. */
+  async function twoSpaces() {
+    const core = await import('..');
+    const ctx = setup();
+    const { ids, session, space, rect } = ctx;
+    const first = space().artboards[0]!;
+    session.run(addArtboard(space().id, createArtboard(ids, { name: 'B2', x: first.x + first.w + 40, y: first.y, w: first.w, h: first.h })));
+    const second = space().artboards[1]!;
+    const a = rect(first.x + 10, first.y + 10, 20, 20);
+    const b = rect(second.x + 10, second.y + 10, 20, 20);
+    const sourceId = space().id;
+    const other = core.createSpace(ids, { name: 'Otro', order: 1, artboards: [createArtboard(ids, { name: 'X', w: 100, h: 100 })], layers: [core.createLayer(ids, 'Capa')] });
+    session.run(core.addSpace(other));
+    session.setActiveSpace(sourceId);
+    const spaceOf = (id: string) => session.document.spaces.find((s) => s.id === id)!;
+    return { ...ctx, core, first, second, a, b, sourceId, other, spaceOf };
+  }
+
+  it('moves a board with its artwork to another Space, to the right of its last board, in one undo step', async () => {
+    const { core, session, ids, second, b, sourceId, other, spaceOf } = await twoSpaces();
+    const sent = core.sendArtboardToSpace(session.document, sourceId, second.id, { spaceId: other.id }, 'move', true, ids)!;
+    const before = session.historyLength;
+    session.run(sent.command);
+    expect(session.historyLength).toBe(before + 1);
+    expect(spaceOf(sourceId).artboards.map((x) => x.name)).toEqual(['B']);
+    expect(spaceOf(other.id).artboards.map((x) => x.name)).toEqual(['X', 'B2']);
+    const placed = spaceOf(other.id).artboards[1]!;
+    expect(placed.x).toBe(other.artboards[0]!.x + 100 + 40);
+    // The object kept its place on the board (it moved with it) and left the source Space.
+    const moved = spaceOf(other.id).layers[0]!.children.find((n) => n.id === b.id) as { transform: number[] };
+    expect(moved.transform[4]).toBe(placed.x + 10);
+    expect(spaceOf(sourceId).layers[0]!.children.some((n) => n.id === b.id)).toBe(false);
+    session.undo();
+    expect(spaceOf(sourceId).artboards).toHaveLength(2);
+    expect(spaceOf(other.id).artboards).toHaveLength(1);
+    expect(spaceOf(sourceId).layers[0]!.children.some((n) => n.id === b.id)).toBe(true);
+  });
+
+  it('copies a board and its artwork, leaving the originals', async () => {
+    const { core, session, ids, first, a, sourceId, other, spaceOf } = await twoSpaces();
+    const sent = core.sendArtboardToSpace(session.document, sourceId, first.id, { spaceId: other.id }, 'copy', true, ids)!;
+    session.run(sent.command);
+    expect(spaceOf(sourceId).artboards).toHaveLength(2);
+    expect(spaceOf(other.id).artboards).toHaveLength(2);
+    const children = spaceOf(other.id).layers[0]!.children as { id: string; transform: number[] }[];
+    expect(children).toHaveLength(1);
+    expect(children[0]!.id).not.toBe(a.id);
+    expect(children[0]!.transform[4]).toBe(spaceOf(other.id).artboards[1]!.x + 10);
+    expect(spaceOf(sourceId).layers[0]!.children.some((n) => n.id === a.id)).toBe(true);
+  });
+
+  it('leaves the artwork out when not asked', async () => {
+    const { core, session, ids, first, sourceId, other, spaceOf } = await twoSpaces();
+    session.run(core.sendArtboardToSpace(session.document, sourceId, first.id, { spaceId: other.id }, 'copy', false, ids)!.command);
+    expect(spaceOf(other.id).artboards).toHaveLength(2);
+    expect(spaceOf(other.id).layers[0]!.children).toHaveLength(0);
+  });
+
+  it('a new Space receives the board at the same coordinates, with or without moving, without becoming the active one', async () => {
+    const { core, session, ids, second, b, sourceId, spaceOf } = await twoSpaces();
+    const target = { newSpace: { name: 'Nuevo', layerName: 'Capa 1', order: session.document.spaces.length } };
+    session.run(core.sendArtboardToSpace(session.document, sourceId, second.id, target, 'move', true, ids)!.command);
+    expect(session.document.spaces).toHaveLength(3);
+    expect(session.document.activeSpaceId).toBe(sourceId);
+    const created = session.document.spaces[2]!;
+    expect(created.artboards[0]!.x).toBe(second.x);
+    expect(created.layers[0]!.children.map((n) => n.id)).toEqual([b.id]);
+    expect(spaceOf(sourceId).artboards).toHaveLength(1);
+    session.run(core.sendArtboardToSpace(session.document, sourceId, spaceOf(sourceId).artboards[0]!.id, { newSpace: { ...target.newSpace, name: 'Copia', order: 3 } }, 'copy', true, ids)!.command);
+    expect(session.document.spaces).toHaveLength(4);
+    expect(session.document.spaces[3]!.layers[0]!.children).toHaveLength(1);
+    expect(spaceOf(sourceId).artboards).toHaveLength(1);
+  });
+
+  it('the last board of a Space cannot be moved away, nor sent to its own Space', async () => {
+    const { core, session, ids, first, sourceId, other, spaceOf } = await twoSpaces();
+    const onlyBoard = spaceOf(other.id).artboards[0]!;
+    expect(core.sendArtboardToSpace(session.document, other.id, onlyBoard.id, { spaceId: sourceId }, 'move', true, ids)).toBeNull();
+    expect(core.sendArtboardToSpace(session.document, other.id, onlyBoard.id, { spaceId: sourceId }, 'copy', true, ids)).not.toBeNull();
+    expect(core.sendArtboardToSpace(session.document, sourceId, first.id, { spaceId: sourceId }, 'copy', true, ids)).toBeNull();
+  });
+});

@@ -11,6 +11,7 @@ import {
   moveNodesToNewSpace,
   moveNodesToSpace,
   removeSpace,
+  sendArtboardToSpace,
   reorderSpace,
   renameSpace,
   setSpaceColor,
@@ -19,6 +20,7 @@ import {
 } from '../../core';
 import { askUser } from '../app/dialogs';
 import { t } from '../i18n';
+import { getPreferences } from '../prefs/preferences';
 
 /** "Espacio N" with the first number not used by another Space. */
 function nextSpaceName(session: DocumentSession): string {
@@ -116,4 +118,18 @@ export function moveToSpace(session: DocumentSession, ids: readonly string[], ta
   const layer = to?.layers[0];
   if (!to || !layer || to.id === from.id) return;
   session.run(moveNodesToSpace(from.id, ids, to.id, layer.id), emptySelection(from.id));
+}
+
+/**
+ * "Enviar a un Espacio" (panel Mesas de trabajo): copies or moves an artboard to another Space (a new one for `'new'`),
+ * with its artwork when "Mover/copiar ilustración con la mesa" is on. The view stays on the source Space.
+ */
+export function sendArtboardToSpaceOf(session: DocumentSession, artboardId: string, target: string | 'new', mode: 'copy' | 'move'): void {
+  const from = getActiveSpace(session.document);
+  const withArtwork = getPreferences().moveArtworkWithArtboard;
+  const where = target === 'new' ? { newSpace: { name: nextSpaceName(session), layerName: t('doc.defaultLayer', { n: 1 }), order: session.document.spaces.length } } : { spaceId: target };
+  const sent = sendArtboardToSpace(session.document, from.id, artboardId, where, mode, withArtwork, session.ids);
+  if (!sent) return;
+  // A moved artwork is no longer in the source Space, so its selection goes.
+  session.run(sent.command, mode === 'move' && withArtwork ? emptySelection(from.id) : undefined);
 }

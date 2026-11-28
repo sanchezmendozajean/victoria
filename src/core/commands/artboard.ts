@@ -1,12 +1,15 @@
 import type { Draft } from 'immer';
+import { copyArtboard } from '../model/artboardLayout';
+import { createLayer, createSpace } from '../model/factory';
 import { arrangeBoards, artworkBounds, artworkOnBoard, topLevelNodes, type ArrangeOptions } from '../model/artboardLayout';
 import { frameOf } from '../geometry/world';
 import { cloneNodes } from '../model/clone';
 import type { IdGenerator } from '../model/ids';
-import { translation } from '../model/matrix';
+import { multiply, translation } from '../model/matrix';
 import type { Artboard, Document, Node, Space } from '../model/types';
+import { deepClone } from '../model/deepClone';
 import { combineCommands, type Command } from './command';
-import { duplicateNodes, transformNodes } from './node';
+import { addNode, duplicateNodes, moveNodesToNewSpace, moveNodesToSpace, transformNodes, translateNodes } from './node';
 
 const findSpace = (d: Draft<Document>, id: string) => d.spaces.find((s) => s.id === id);
 
@@ -113,4 +116,73 @@ export function duplicateArtboard(space: Space, sourceId: string, copy: Artboard
     }
   }
   return { command: combineCommands('artboard.duplicate', commands), artworkIds };
+}
+
+/** Where an artboard is sent: another Space of the document, or a new one (named and numbered by the caller). */
+export type ArtboardTarget = { spaceId: string } | { newSpace: { name: string; layerName: string; order: number } };
+
+/**
+ * "Enviar a un Espacio": copies or moves an artboard (with the artwork on it when `withArtwork`) to another Space, as one
+ * undoable step. In an existing Space the board lands to the right of its last board (the artwork keeps its place on it);
+ * in a new Space it keeps its coordinates. A Space keeps at least one artboard, so the last board cannot be moved away.
+ * Moving takes the board and its artwork out of the source Space; copying leaves them there.
+ */
+export function sendArtboardToSpace(
+  document: { spaces: readonly Space[] },
+  fromSpaceId: string,
+  artboardId: string,
+  target: ArtboardTarget,
+  mode: 'copy' | 'move',
+  withArtwork: boolean,
+  ids: IdGenerator,
+): { command: Command; artboardId: string; spaceId: string | null } | null {
+  const source = document.spaces.find((s) => s.id === fromSpaceId);
+  const board = source?.artboards.find((a) => a.id === artboardId);
+  if (!source || !board) return null;
+  if (mode === 'move' && source.artboards.length <= 1) return null;
+  const existing = 'spaceId' in target ? document.spaces.find((s) => s.id === target.spaceId) : null;
+  if ('spaceId' in target && (!existing || existing.id === source.id)) return null;
+  const last = existing?.artboards[existing.artboards.length - 1];
+  const at = existing ? { x: (last ? last.x + last.w : board.x) + (last ? 40 : 0), y: board.y } : { x: board.x, y: board.y };
+  const placed: Artboard = mode === 'copy' ? copyArtboard(board, ids(), board.name, at) : { ...deepClone(board), x: at.x, y: at.y };
+  const dx = at.x - board.x;
+  const dy = at.y - board.y;
+  const artworkIds = withArtwork ? artworkOnBoard(source, board) : [];
+  const nodes = artworkIds.flatMap((id): Node[] => {
+    const node = frameOf(source, id)?.node;
+    return node ? [node] : [];
+  });
+  const clones = mode === 'copy' ? cloneNodes(nodes, ids).map((c) => (dx || dy ? { ...c, transform: multiply(translation(dx, dy), c.transform) } : c)) : [];
+  const commands: Command[] = [];
+
+  if (existing) {
+    const layer = existing.layers[0];
+    if (!layer) return null;
+    if (mode === 'move') {
+      commands.push(moveNodesToSpace(source.id, artworkIds, existing.id, layer.id));
+      if (dx || dy) commands.push(translateNodes(existing.id, new Map(artworkIds.map((id) => [id, { x: dx, y: dy }])), 'artboard.send'));
+      commands.push(removeArtboard(source.id, board.id));
+    }
+    commands.push(addArtboard(existing.id, placed));
+    if (mode === 'copy') for (const clone of clones) commands.push(addNode(existing.id, layer.id, clone));
+    return { command: combineCommands('artboard.send', commands), artboardId: placed.id, spaceId: existing.id };
+  }
+
+  if (!('newSpace' in target)) return null;
+  const space = createSpace(ids, { name: target.newSpace.name, order: target.newSpace.order, artboards: [placed], layers: [createLayer(ids, target.newSpace.layerName)] });
+  if (mode === 'move') {
+    commands.push(moveNodesToNewSpace(source.id, artworkIds, space), removeArtboard(source.id, board.id));
+  } else {
+    // The new Space is added without becoming the active one, as "Mover a Espacio… › Nuevo Espacio…" does.
+    commands.push({
+      label: 'space.add',
+      spaceId: space.id,
+      apply: (d) => {
+        const draft = deepClone({ ...space, layers: space.layers.map((l, i) => (i === 0 ? { ...l, children: clones } : l)) }) as Draft<Space>;
+        d.spaces.push(draft);
+        d.spaces.forEach((sp, i) => (sp.order = i));
+      },
+    });
+  }
+  return { command: combineCommands('artboard.send', commands), artboardId: placed.id, spaceId: space.id };
 }

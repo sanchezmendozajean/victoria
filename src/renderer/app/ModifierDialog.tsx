@@ -37,6 +37,9 @@ export function ModifierDialog() {
   return <ModifierForm key={`${dialog.modifierId}:${dialog.edit?.modId ?? 'new'}:${dialog.nodeIds.join(',')}`} dialog={dialog} session={session} />;
 }
 
+/** Every number and choice of the dialog has the same width. */
+const FIELD_WIDTH = 130;
+
 let dialogCounter = 0;
 
 const optionLabel = (value: string): string => t(`modifier.option.${value}` as TranslationKey);
@@ -134,7 +137,7 @@ function ModifierForm({ dialog, session }: { dialog: NonNullable<ReturnType<type
           <div key={field.key}>
             <Row>
               <span className="vc-plabel" style={{ flex: 1 }}>{label}</span>
-              <NumberInput value={shown} onCommit={commit} suffix={suffix} {...(length ? { lengthUnit: units } : {})} min={field.min !== undefined && length ? ptToUnit(field.min, units) : field.min} max={field.max} step={field.step ?? 1} decimals={field.decimals ?? 3} width={96} testId={`mod-${field.key}`} tooltip={label} />
+              <NumberInput value={shown} onCommit={commit} suffix={suffix} {...(length ? { lengthUnit: units } : {})} min={field.min !== undefined && length ? ptToUnit(field.min, units) : field.min} max={field.max} step={field.step ?? 1} decimals={field.decimals ?? 3} width={FIELD_WIDTH} testId={`mod-${field.key}`} tooltip={label} />
             </Row>
             {field.slider && field.min !== undefined && field.max !== undefined && (
               <Row>
@@ -148,7 +151,7 @@ function ModifierForm({ dialog, session }: { dialog: NonNullable<ReturnType<type
         return (
           <Row key={field.key}>
             <span className="vc-plabel" style={{ flex: 1 }}>{label}</span>
-            <Choice label={label} value={String(value ?? '')} width={130} testId={`mod-${field.key}`} options={field.options.map((o) => ({ id: o, label: optionLabel(o) }))} onChange={(v) => set(field.key, v)} />
+            <Choice label={label} value={String(value ?? '')} width={FIELD_WIDTH} testId={`mod-${field.key}`} options={field.options.map((o) => ({ id: o, label: optionLabel(o) }))} onChange={(v) => set(field.key, v)} />
           </Row>
         );
       case 'boolean':
@@ -197,7 +200,7 @@ function ModifierForm({ dialog, session }: { dialog: NonNullable<ReturnType<type
         }}
       >
         <DialogTitle icon="fx" onClose={cancel}>{title}</DialogTitle>
-        {def.schema.length === 0 ? <p className="vc-dialog__message">{t('modifier.noParams')}</p> : def.schema.map(renderField)}
+        {def.schema.length === 0 ? <p className="vc-dialog__message">{t('modifier.noParams')}</p> : <div className="vc-modfields">{def.schema.map(renderField)}</div>}
         <div className="vc-dialog__buttons vc-transform__footer">
           <CheckRow checked={preview} label={t('modifier.preview')} testId="mod-preview" onChange={setPreview} />
           <span className="vc-transform__spacer" />

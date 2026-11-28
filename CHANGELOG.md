@@ -1,5 +1,9 @@
 # Changelog
 
+## Sin publicar
+- **Mesas de trabajo › Enviar a un Espacio…**: nuevo botón en el panel con «Mover a Espacio» y «Copiar a Espacio» (cualquier otro Espacio o uno nuevo). Lleva también la ilustración de la mesa si «Mover/copiar ilustración con la mesa» está activo. Un solo paso de deshacer; el último tablero de un Espacio no se puede mover.
+- Diálogo de modificadores: todos los campos (números y opciones) tienen el mismo ancho y las filas llevan separación.
+
 ## 0.2.1 — Apariencia de grupos y selección directa
 - **Un grupo tiene relleno y trazo propios**, como en Illustrator: nace sin ellos; los que se añaden en Apariencia se pintan sobre la silueta unida de su contenido (también en SVG, PDF e impresión) y los hijos conservan su apariencia. La fila **Contenido** marca qué se pinta detrás del contenido y qué delante, y se arrastra como las demás. Antes, las filas Relleno y Trazo de un grupo eran decorativas: no se dibujaban.
 - Añadir un relleno o trazo con un grupo seleccionado lo añade al grupo (antes se aplicaba a cada hijo sin aparecer en la lista). Los paneles Relleno y Trazo siguen cambiando los hijos.
