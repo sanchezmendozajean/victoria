@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.3 — Transparencia de degradados en PDF
+- **Exportar a PDF** conserva ahora la transparencia de los degradados (rellenos y trazos, lineales y radiales) mediante máscaras suaves; antes el degradado salía sólido. Se quita el aviso correspondiente.
+- Diálogo «Exportar como…»: la opción «Todas las mesas en un solo PDF» solo aparece cuando el alcance incluye varias mesas, y las casillas llevan más separación.
+
 ## 0.2.2 — Enviar mesas a otro Espacio
 - **Mesas de trabajo › Enviar a un Espacio…**: nuevo botón en el panel con «Mover a Espacio» y «Copiar a Espacio» (cualquier otro Espacio o uno nuevo). Lleva también la ilustración de la mesa si «Mover/copiar ilustración con la mesa» está activo. Un solo paso de deshacer; el último tablero de un Espacio no se puede mover.
 - Diálogo de modificadores: todos los campos (números y opciones) tienen el mismo ancho y las filas llevan separación.
