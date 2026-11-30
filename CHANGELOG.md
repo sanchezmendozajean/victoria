@@ -1,6 +1,6 @@
 # Changelog
 
-## Sin publicar
+## 0.2.2 — Enviar mesas a otro Espacio
 - **Mesas de trabajo › Enviar a un Espacio…**: nuevo botón en el panel con «Mover a Espacio» y «Copiar a Espacio» (cualquier otro Espacio o uno nuevo). Lleva también la ilustración de la mesa si «Mover/copiar ilustración con la mesa» está activo. Un solo paso de deshacer; el último tablero de un Espacio no se puede mover.
 - Diálogo de modificadores: todos los campos (números y opciones) tienen el mismo ancho y las filas llevan separación.
 
