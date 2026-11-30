@@ -75,7 +75,7 @@ function extGState(st: PageState, alpha: number, blend: string): string | null {
   return name;
 }
 
-function stitched(st: PageState, stops: readonly SceneStop[]): PDFRef | PDFDict {
+function stitched(st: PageState, stops: readonly SceneStop[], gray = false): PDFRef | PDFDict {
   const ctx = st.doc.context;
   const padded = [...stops];
   const first = padded[0] as SceneStop;
@@ -88,7 +88,7 @@ function stitched(st: PageState, stops: readonly SceneStop[]): PDFRef | PDFDict 
   for (let i = 0; i < padded.length - 1; i++) {
     const a = padded[i] as SceneStop;
     const b = padded[i + 1] as SceneStop;
-    functions.push(ctx.register(dict(ctx, { FunctionType: 2, Domain: [0, 1], C0: a.rgb.map((v) => v / 255), C1: b.rgb.map((v) => v / 255), N: 1 })));
+    functions.push(ctx.register(dict(ctx, { FunctionType: 2, Domain: [0, 1], C0: gray ? [a.alpha] : a.rgb.map((v) => v / 255), C1: gray ? [b.alpha] : b.rgb.map((v) => v / 255), N: 1 })));
     if (i < padded.length - 2) {
       // Bounds must increase: a hard stop (two equal offsets) is nudged apart.
       const bound = Math.max(b.offset, previous + 1e-6);
@@ -103,7 +103,6 @@ function stitched(st: PageState, stops: readonly SceneStop[]): PDFRef | PDFDict 
 /** A shading pattern for a gradient paint. Its matrix maps the unit space to the page, so the current matrix is needed. */
 function patternFor(st: PageState, paint: Extract<ScenePaint, { kind: 'gradient' }>, ctm: Matrix): string | null {
   if (paint.stops.length === 0) return null;
-  if (paint.stops.some((s) => s.alpha < 1)) st.warnings.push({ code: 'gradient-alpha' });
   const ctx = st.doc.context;
   const shading = ctx.register(
     dict(ctx, {
@@ -128,6 +127,35 @@ function patternFor(st: PageState, paint: Extract<ScenePaint, { kind: 'gradient'
   return name;
 }
 
+/**
+ * Gradient transparency: a luminosity soft mask whose form paints the stop alphas as grays.
+ * The mask lives in the space current when the graphics state is set, so the gradient's own transform is applied inside it.
+ */
+function alphaMaskState(st: PageState, paint: Extract<ScenePaint, { kind: 'gradient' }>): string {
+  const ctx = st.doc.context;
+  const shading = ctx.register(
+    dict(ctx, {
+      ShadingType: paint.type === 'linear' ? 2 : 3,
+      ColorSpace: 'DeviceGray',
+      Coords: paint.type === 'linear' ? [0, 0, 1, 0] : [0, 0, 0, 0, 0, 1],
+      Function: stitched(st, paint.stops, true),
+      Extend: [true, true],
+    }),
+  );
+  const big = 1e6;
+  const content = `q ${paint.transform.map(n).join(' ')} cm /Sh sh Q`;
+  const form = ctx.stream(content, {
+    Type: 'XObject',
+    Subtype: 'Form',
+    BBox: [-big, -big, big, big],
+    Group: dict(ctx, { S: 'Transparency', CS: 'DeviceGray' }),
+    Resources: dict(ctx, { Shading: dict(ctx, { Sh: shading }) }),
+  });
+  const name = `GS${++st.counter.gs}`;
+  st.page.node.setExtGState(PDFName.of(name), dict(ctx, { Type: 'ExtGState', SMask: dict(ctx, { Type: 'Mask', S: 'Luminosity', G: ctx.register(form) }) }));
+  return name;
+}
+
 interface Carry {
   ctm: Matrix;
   opacity: number;
@@ -147,11 +175,16 @@ function setPaint(st: PageState, paint: ScenePaint, kind: 'fill' | 'stroke', opa
   }
   if (paint.stops.length === 1) {
     const only = paint.stops[0] as SceneStop;
+    if (only.alpha < 1) {
+      const solid = extGState(st, Math.min(1, Math.max(0, only.alpha * opacity * carry.opacity)), carry.blend);
+      if (solid) st.lines.push(`/${solid} gs`);
+    }
     st.lines.push(`${rgbOps(only.rgb)} ${kind === 'fill' ? 'rg' : 'RG'}`);
     return true;
   }
   const name = patternFor(st, paint, carry.ctm);
   if (!name) return false;
+  if (paint.stops.some((s) => s.alpha < 1)) st.lines.push(`/${alphaMaskState(st, paint)} gs`);
   st.lines.push(kind === 'fill' ? `/Pattern cs /${name} scn` : `/Pattern CS /${name} SCN`);
   return true;
 }
@@ -236,7 +269,7 @@ async function writeOp(st: PageState, op: SceneOp, carry: Carry): Promise<void> 
 /**
  * Writes one page per scene, as vector graphics: fills, strokes with caps, joins and dashes, clipping,
  * axial and radial gradients (shading patterns), opacity and blend modes (graphics states) and embedded
- * PNG and JPEG images. Shadows and glows, gradient transparency and WebP images are not representable
+ * PNG and JPEG images. Gradient transparency is kept with luminosity soft masks. Shadows and glows and WebP images are not representable
  * and come back as warnings.
  */
 export async function writePdf(scenes: readonly Scene[], images: ImageStore, options: PdfOptions = {}): Promise<{ bytes: Uint8Array; warnings: ExportWarning[] }> {

@@ -1,6 +1,12 @@
 .vc-export {
   width: 480px;
 }
+.vc-export > .vc-pcheck {
+  margin-bottom: 8px;
+}
+.vc-export__list .vc-pcheck {
+  padding: 3px 0;
+}
 .vc-export__folder {
   flex: 1;
   min-width: 0;

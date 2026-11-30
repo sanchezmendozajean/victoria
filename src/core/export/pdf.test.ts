@@ -145,12 +145,12 @@ describe('PDF export', () => {
     expect(text).toMatch(/\/Pattern cs \/P2 scn/);
   });
 
-  it('warns that gradient transparency is not kept', async () => {
+  it('keeps gradient transparency with a soft mask and no warning', async () => {
     const s = setup();
     s.session.run(addGradient({ id: 'g1', name: 'G', type: 'linear', stops: [{ offset: 0, color: red, opacity: 1 }, { offset: 1, color: red, opacity: 0 }] }));
     const a = s.add(createRect(s.ids, 100, 100));
     s.look(a.id, { items: [{ kind: 'fill', paint: { type: 'linear', gradientId: 'g1', transform: [100, 0, 0, 100, 0, 0] }, opacity: 1, modifiers: [] }] });
-    expect((await s.pdf()).warnings.map((w) => w.code)).toEqual(['gradient-alpha']);
+    expect((await s.pdf()).warnings).toEqual([]);
   });
 
   it('clipping groups write a clip path before their content', async () => {

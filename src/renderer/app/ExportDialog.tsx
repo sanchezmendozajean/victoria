@@ -196,7 +196,7 @@ function ExportForm({ mode }: { mode: 'as' | 'screens' }) {
             {format === 'png' && backgroundRow}
             {format === 'jpg' && <NumberRow label={t('export.jpgQuality')} value={options.jpgQuality} onCommit={(v) => patch({ jpgQuality: Math.min(100, Math.max(1, Math.round(v))) })} testId="export-quality" />}
             {format === 'svg' && <CheckRow checked={options.minifySvg} onChange={(minifySvg) => patch({ minifySvg })} label={t('export.minify')} testId="export-minify" />}
-            {format === 'pdf' && <CheckRow checked={options.pdfSinglePdf} onChange={(pdfSinglePdf) => patch({ pdfSinglePdf })} label={t('export.pdfSingle')} testId="export-pdf-single" />}
+            {format === 'pdf' && scope !== 'active-artboard' && <CheckRow checked={options.pdfSinglePdf} onChange={(pdfSinglePdf) => patch({ pdfSinglePdf })} label={t('export.pdfSingle')} testId="export-pdf-single" />}
           </>
         ) : (
           <>
