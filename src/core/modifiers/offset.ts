@@ -1,5 +1,5 @@
 import paper from 'paper/dist/paper-core';
-import { shapeOperation } from '../geometry/booleans';
+import { shapeOperation, type BooleanShape } from '../geometry/booleans';
 import type { SubPath } from '../geometry/path';
 import type { Vec2 } from '../model/types';
 import type { Geometry, ModifierDef } from './types';
@@ -75,7 +75,7 @@ function joinPoints(p: Vec2, n1: Vec2, n2: Vec2, d: number, join: Join, miterLim
 }
 
 /** One side of a polyline at distance d (right-hand side for d > 0), with joins at the vertices that open a gap. */
-function offsetSide(points: readonly Vec2[], closed: boolean, d: number, join: Join, miterLimit: number): Vec2[] {
+function offsetSide(points: readonly Vec2[], closed: boolean, d: number, join: Join, miterLimit: number, pivot = false): Vec2[] {
   const n = points.length;
   const edges = closed ? n : n - 1;
   const dirs: Vec2[] = [];
@@ -92,7 +92,9 @@ function offsetSide(points: readonly Vec2[], closed: boolean, d: number, join: J
       const pn = normalOf(prev);
       const cross = prev.x * u.y - prev.y * u.x;
       if (cross * d > 1e-12) out.push(...joinPoints(points[i] as Vec2, pn, nrm, d, join, miterLimit));
-      else out.push(add(points[i] as Vec2, scale(pn, d)), start);
+      // At an inner corner the offset edges cross. With `pivot` the curve goes through the vertex instead of cutting across, so the
+      // overlap winds the same way as the rest of the band (a union under the non-zero rule is then exact, faces included).
+      else out.push(add(points[i] as Vec2, scale(pn, d)), ...(pivot ? [points[i] as Vec2] : []), start);
     }
     if (i === edges - 1 && !closed) out.push(end);
   }
@@ -250,7 +252,13 @@ function distanceFilter(contours: readonly Vec2[][], min: number): (loop: Vec2[]
 export function strokeOutlineOf(input: Geometry, width: number, join: Join, cap: Cap, miterLimit: number): Geometry {
   ensureScope();
   const h = width / 2;
-  const loops: Vec2[][] = [];
+  const asShape = (polygons: readonly Vec2[][]): BooleanShape => ({
+    subpaths: polygons.map((poly) => ({ closed: true, anchors: poly.map((p) => ({ p, in: null, out: null, kind: 'corner' as const })) })),
+    fillRule: 'nonzero',
+  });
+  /** The region each contour's stroke covers, with its faces as holes. */
+  const regions: BooleanShape[] = [];
+  const legacy: Vec2[][] = [];
   for (const contour of input.subpaths) {
     const points = dedupe(flatten(contour, FLATNESS), contour.closed);
     if (points.length < 2) continue;
@@ -259,19 +267,35 @@ export function strokeOutlineOf(input: Geometry, width: number, join: Join, cap:
       const oriented = ccw ? points : [...points].reverse();
       const outer = offsetSide(oriented, true, h, join, miterLimit);
       const inner = offsetSide(oriented, true, -h, join, miterLimit);
-      loops.push(...cleanLoop(outer, paperSign(oriented)));
       // The inner boundary is a hole: it winds the other way.
-      loops.push(...cleanLoop(inner, paperSign(oriented)).map((l) => [...l].reverse()));
+      const ring = [...cleanLoop(outer, paperSign(oriented)), ...cleanLoop(inner, paperSign(oriented)).map((l) => [...l].reverse())];
+      legacy.push(...ring);
+      regions.push(asShape(ring));
     } else {
-      const right = offsetSide(points, false, h, join, miterLimit);
-      const left = offsetSide(points, false, -h, join, miterLimit).reverse();
+      const right = offsetSide(points, false, h, join, miterLimit, true);
+      const left = offsetSide(points, false, -h, join, miterLimit, true).reverse();
       const last = points.length - 1;
       const endDir = unit(sub(points[last] as Vec2, points[last - 1] as Vec2));
       const startDir = unit(sub(points[1] as Vec2, points[0] as Vec2));
       const raw = [...right, ...capPoints(points[last] as Vec2, endDir, h, cap), ...left, ...capPoints(points[0] as Vec2, scale(startDir, -1), h, cap)];
-      const sign = paperSign(raw) || 1;
-      loops.push(...cleanLoop(raw, sign));
+      // An open path can return to its start or cross itself and so enclose faces: its band is a self-overlapping polygon, and
+      // resolving it under the non-zero rule leaves those faces as holes.
+      for (const piece of shapeOperation('unite', [asShape([raw])])) regions.push({ subpaths: piece.subpaths, fillRule: piece.fillRule });
     }
+  }
+  // A single closed contour is already a clean ring.
+  if (input.subpaths.length === 1 && input.subpaths[0]?.closed === true) return geometryFromLoops(legacy);
+  // Otherwise the regions of all the contours are united, so a face of one contour that another contour's band crosses stays
+  // painted there (each region is resolved on its own first: a hole must not cut out what lies inside it).
+  const pieces = regions.length > 1 ? shapeOperation('unite', regions) : regions;
+  const loops: Vec2[][] = [];
+  for (const piece of pieces) {
+    piece.subpaths.forEach((c, index) => {
+      const loop = dedupe(flatten({ closed: true, anchors: c.anchors }, FLATNESS), true);
+      if (loop.length < 3) return;
+      // Outer contours wind one way and holes the other.
+      loops.push((signedArea(loop) > 0) === (index === 0) ? loop : loop.reverse());
+    });
   }
   return geometryFromLoops(loops);
 }

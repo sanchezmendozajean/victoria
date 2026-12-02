@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest';
+import { flattenSubPath } from '../geometry/path';
+import { pointInFill } from '../geometry/hit';
 import { boundsOfGeometry } from './util';
 import { defaultParams, getModifier, listModifiers } from './registry';
+import type { Matrix } from '../model/types';
 import type { Geometry, ModifierContext, Params } from './types';
 
 const corner = (x: number, y: number) => ({ p: { x, y }, in: null, out: null, kind: 'corner' as const });
@@ -247,3 +250,49 @@ describe('halftone', () => {
     expect(dots({ radiusStart: 0, radiusEnd: 0 })).toHaveLength(0);
   });
 });
+
+describe('outline stroke of open paths that enclose a face', () => {
+  const inside = (g: Geometry | undefined, x: number, y: number): boolean => {
+    const lines = g!.subpaths.map((s) => flattenSubPath(s, 0.05));
+    return pointInFill(lines, { x, y }, g!.fillRule);
+  };
+  const stroke = { width: 4, cap: 'butt' as const, join: 'miter' as const, miterLimit: 4 };
+  const outline = (g: Geometry) => getModifier('outline-stroke')!.apply(g, {}, { bounds: null, stroke }).strokeOutline;
+  const open = (pts: Array<[number, number]>): Geometry => ({ fillRule: 'nonzero', subpaths: [{ closed: false, anchors: pts.map(([x, y]) => corner(x, y)) }] });
+
+  it('an open triangle that returns to its first point keeps its inside empty', () => {
+    const g = outline(open([[0, 0], [100, 0], [50, 80], [0, 0]]));
+    expect(inside(g, 50, 1)).toBe(true); // on the band
+    expect(inside(g, 50, 30)).toBe(false); // the face
+  });
+
+  it('the same for a path that crosses itself (a bow tie with a loop)', () => {
+    const g = outline(open([[0, 0], [100, 0], [100, 100], [0, 100], [0, 0], [100, 100]]));
+    expect(inside(g, 50, 50)).toBe(true); // on the crossing diagonal
+    expect(inside(g, 85, 30)).toBe(false); // a face between the diagonal and the right side
+    expect(inside(g, 15, 70)).toBe(false); // the face between the left side and the diagonal
+  });
+
+  it('a plain closed triangle still leaves its inside empty', () => {
+    const g = outline({ fillRule: 'nonzero', subpaths: [{ closed: true, anchors: [corner(0, 0), corner(100, 0), corner(50, 80)] }] });
+    expect(inside(g, 50, 1)).toBe(true);
+    expect(inside(g, 50, 30)).toBe(false);
+  });
+
+  it('contours of one compound path do not cancel each other: a band that crosses the face of another contour stays filled', () => {
+    const square = { closed: true, anchors: [corner(0, 0), corner(100, 0), corner(100, 100), corner(0, 100)] };
+    const line = { closed: false, anchors: [corner(10, 50), corner(90, 50)] };
+    const g = outline({ fillRule: 'nonzero', subpaths: [square, line] });
+    expect(inside(g, 50, 50)).toBe(true); // the line's band, inside the square's face
+    expect(inside(g, 50, 52.5)).toBe(false); // just beside it: still the face
+    expect(inside(g, 50, 1)).toBe(true); // the square's own band
+    expect(inside(g, 50, 25)).toBe(false);
+  });
+
+  it('a polyline with a sharp inner corner has no stray fill outside its band', () => {
+    const g = outline(open([[0, 0], [100, 0], [10, 10]]));
+    expect(inside(g, 50, 0)).toBe(true);
+    expect(inside(g, 50, 20)).toBe(false);
+  });
+});
+
