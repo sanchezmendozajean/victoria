@@ -1,17 +1,23 @@
 import { createClipGroup, createCompound, createGroup, createPath, defaultStroke } from '../model/factory';
+import { cloneNode } from '../model/clone';
+import { gradientTransform } from '../model/gradient';
 import type { IdGenerator } from '../model/ids';
 import { applyToPoint, IDENTITY, invert, multiply, rotation, scaling, translation } from '../model/matrix';
-import type { Anchor, AppearanceItem, ClipGroupNode, Color, Matrix, Node, PathNode, StrokeStyle, Vec2 } from '../model/types';
+import { zstdDecompress } from './zstd';
+import type { Anchor, AppearanceItem, ClipGroupNode, Color, Gradient, GradientStop, Matrix, Node, PathNode, StrokeStyle, Vec2 } from '../model/types';
 
 // Reader of simple EPS files (specs/08 · Formatos EPS y AI). It is a small PostScript interpreter that
-// understands what vector EPS files are made of: paths, solid colours, strokes, dashes, clipping, procedures
-// and the compact operators of Adobe Illustrator's own EPS dialect (AI3–AI8). Images, text, shadings,
-// patterns, gradients, fonts and binary sections are not supported: they are skipped and reported.
+// understands what vector EPS files are made of: paths, solid colours, strokes, dashes, clipping, procedures,
+// axial and radial shadings (`shfill`, as Illustrator writes its gradients) and the compact operators of
+// Adobe Illustrator's own EPS dialect (AI3–AI8). Images, text, patterns, fonts and binary sections are not
+// supported: they are skipped and reported.
 
 export interface EpsResult {
   /** Size of the bounding box, pt. */
   width: number;
   height: number;
+  /** Gradients the nodes' paints refer to (to be added to the document's resources). */
+  gradients: Gradient[];
   /** Set when the file records an artboard larger than the artwork's box (the nodes are already centred in it). */
   page?: { width: number; height: number };
   /** Top-level objects, bottom to top, in artboard coordinates (Y down, origin at the box corner). */
@@ -73,6 +79,117 @@ function xmpPageSize(text: string): { width: number; height: number } | null {
   return k && w > 0 && h > 0 ? { width: w * k, height: h * k } : null;
 }
 
+interface IllustratorBoard {
+  width: number;
+  height: number;
+  padX: number;
+  padY: number;
+  /** Paths with neither fill nor stroke, in artboard coordinates: the PostScript never draws them, only the native data has them. */
+  unpainted: Array<{ closed: boolean; anchors: Anchor[] }>;
+}
+
+const toBoard = (p: Vec2, left: number, top: number, round: (v: number) => number): Vec2 => ({ x: round(p.x - left), y: round(top - p.y) });
+
+/**
+ * The paths of Illustrator's native data (AI3–AI8 operators) that are not painted (`n`, `N`) and lie within the artwork's
+ * bounds (patterns and symbols keep their own coordinates elsewhere). Native coordinates: Y up.
+ */
+function unpaintedPaths(native: string, bounds: [number, number, number, number]): Array<{ closed: boolean; anchors: Anchor[] }> {
+  const [x0, y0, x1, y1] = bounds;
+  const out: Array<{ closed: boolean; anchors: Anchor[] }> = [];
+  let anchors: Anchor[] | null = null;
+  let closed = false;
+  const corner = (p: Vec2): Anchor => ({ p, in: null, out: null, kind: 'corner' });
+  const inside = (p: Vec2 | null) => !p || (p.x >= x0 - 1 && p.x <= x1 + 1 && p.y >= y0 - 1 && p.y <= y1 + 1);
+  for (const line of native.split(/\r\n|\r|\n/)) {
+    const m = /^((?:[-+\d.eE]+ )+)(m|l|L|c|C|v|V|y|Y)$/.exec(line);
+    if (m) {
+      const n = (m[1] as string).trim().split(' ').map(Number);
+      const op = m[2] as string;
+      const pt = (i: number): Vec2 => ({ x: n[i] as number, y: n[i + 1] as number });
+      if (op === 'm') {
+        anchors = [corner(pt(0))];
+        closed = false;
+      } else if (anchors) {
+        const last = anchors[anchors.length - 1] as Anchor;
+        if (op === 'l' || op === 'L') anchors.push(corner(pt(0)));
+        else if (op === 'c' || op === 'C') {
+          last.out = pt(0);
+          anchors.push({ p: pt(4), in: pt(2), out: null, kind: 'corner' });
+        } else if (op === 'v' || op === 'V') anchors.push({ p: pt(2), in: pt(0), out: null, kind: 'corner' });
+        else {
+          last.out = pt(0);
+          anchors.push(corner(pt(2)));
+        }
+      }
+      continue;
+    }
+    if (!anchors) continue;
+    if (line === 'h') closed = true;
+    else if (line === 'n' || line === 'N') {
+      const isClosed = closed || line === 'n';
+      if (anchors.length > 1 && anchors.every((a) => inside(a.p) && inside(a.in) && inside(a.out))) {
+        const first = anchors[0] as Anchor;
+        const last = anchors[anchors.length - 1] as Anchor;
+        if (isClosed && anchors.length > 2 && last.p.x === first.p.x && last.p.y === first.p.y) {
+          first.in = last.in;
+          anchors = anchors.slice(0, -1);
+        }
+        out.push({ closed: isClosed, anchors });
+      }
+      anchors = null;
+    } else if (/^(f|F|s|S|b|B|W)$/.test(line)) anchors = null;
+  }
+  return out;
+}
+
+/**
+ * Illustrator stores its native data inside the EPS (`%AI24_DataStream`: ASCII85 of a Zstandard stream). Among it are the
+ * artboard and the artwork's bounds in the same space, which give the artboard's true size and where the artwork sits on it.
+ * Returns the artboard size and the offset of the artwork's top-left corner from the artboard's, in pt; null when the data
+ * is missing or unreadable.
+ */
+function illustratorArtboard(text: string): IllustratorBoard | null {
+  try {
+    const at = text.indexOf('%AI24_DataStream');
+    if (at < 0) return null;
+    const end = text.indexOf('%AI9_PrivateDataEnd', at);
+    const joined = text
+      .slice(at + 16, end < 0 ? undefined : end)
+      .split(/\r\n|\r|\n/)
+      .map((l) => (l.startsWith('%') ? l.slice(1) : l))
+      .join('');
+    const stop = joined.indexOf('~>');
+    const packed = ascii85(stop < 0 ? joined : joined.slice(0, stop));
+    const native = latin1(zstdDecompress(Uint8Array.from(packed, (c) => c.charCodeAt(0))));
+    const box = /^%%HiResBoundingBox:\s*(\S+)\s+(\S+)\s+(\S+)\s+(\S+)/m.exec(native);
+    const point = (n: 1 | 2) => new RegExp(`([-+\\d.eE]+) ([-+\\d.eE]+) /RealPointRelToROrigin\\s*%_\\s*\\(PositionPoint${n}\\)`).exec(native);
+    const p1 = point(1);
+    const p2 = point(2);
+    if (!box || !p1 || !p2) return null;
+    const [, nx0, ny0, nx1, ny1] = box.map(Number) as [number, number, number, number, number];
+    const [ax1, ay1, ax2, ay2] = [Number(p1[1]), Number(p1[2]), Number(p2[1]), Number(p2[2])];
+    const width = Math.abs(ax2 - ax1);
+    const height = Math.abs(ay2 - ay1);
+    if (![nx0, ny0, nx1, ny1, ax1, ay1, ax2, ay2].every(Number.isFinite) || width <= 0 || height <= 0) return null;
+    const r3 = (v: number) => Math.round(v * 1000) / 1000;
+    const left = Math.min(ax1, ax2);
+    const top = Math.max(ay1, ay2);
+    return {
+      width: r3(width),
+      height: r3(height),
+      padX: nx0 - left,
+      padY: top - ny1,
+      unpainted: unpaintedPaths(native, [nx0, ny0, nx1, ny1]).map((p) => ({
+        closed: p.closed,
+        anchors: p.anchors.map((a) => ({ ...a, p: toBoard(a.p, left, top, r3), in: a.in && toBoard(a.in, left, top, r3), out: a.out && toBoard(a.out, left, top, r3) })),
+      })),
+    };
+  } catch {
+    return null;
+  }
+}
+
 /** Unwraps a DOS EPS binary header (preview + PostScript sections) and returns the PostScript text. */
 function postscriptOf(bytes: Uint8Array): string {
   if (bytes.length > 30 && bytes[0] === 0xc5 && bytes[1] === 0xd0 && bytes[2] === 0xd3 && bytes[3] === 0xc6) {
@@ -117,6 +234,8 @@ function stripIllustrator(text: string, warnings: EpsWarning[]): string {
   if (agmFile) {
     // Page setup and trailer only drive Adobe's procsets (which are not run); the drawing sits between them.
     cut('%%BeginPageSetup', '%%EndPageSetup');
+    // Subset fonts embedded in the drawing (Type 1 programs, not drawing operators); the text that uses them is reported by its own operators.
+    cut('%ADOBeginSubsetFont', '%ADOEndSubsetFont', undefined, true);
     const trailer = text.indexOf('%%PageTrailer');
     if (trailer >= 0) text = text.slice(0, trailer);
   }
@@ -127,6 +246,30 @@ function stripIllustrator(text: string, warnings: EpsWarning[]): string {
 }
 
 // ── Tokenizer ──
+
+/** Decodes ASCII85 text into a binary (latin-1) string. */
+function ascii85(data: string): string {
+  let out = '';
+  let group: number[] = [];
+  const flush = (count: number) => {
+    let v = 0;
+    for (let k = 0; k < 5; k++) v = v * 85 + (group[k] ?? 84);
+    for (let k = 0; k < count - 1; k++) out += String.fromCharCode(Math.floor(v / 256 ** (3 - k)) % 256);
+    group = [];
+  };
+  for (const ch of data) {
+    if (ch === 'z' && group.length === 0) {
+      out += '\0\0\0\0';
+      continue;
+    }
+    const code = ch.charCodeAt(0) - 33;
+    if (code < 0 || code > 84) continue; // whitespace and anything that is not part of the alphabet
+    group.push(code);
+    if (group.length === 5) flush(5);
+  }
+  if (group.length > 1) flush(group.length);
+  return out;
+}
 
 const WS = new Set([' ', '\t', '\n', '\r', '\f', '\0']);
 const DELIM = new Set(['(', ')', '<', '>', '[', ']', '{', '}', '/', '%']);
@@ -166,6 +309,12 @@ function tokenize(text: string): Item[] {
     } else if (c === '>' && text[i + 1] === '>') {
       push({ k: 'op', v: '>>' });
       i += 2;
+    } else if (c === '<' && text[i + 1] === '~') {
+      // ASCII85 data (shading samples): it may hold any delimiter, so it is read up to its own terminator.
+      const end = text.indexOf('~>', i + 2);
+      if (end < 0) break;
+      push({ k: 'str', v: ascii85(text.slice(i + 2, end)) });
+      i = end + 2;
     } else if (c === '<') {
       const end = text.indexOf('>', i);
       if (end < 0) break;
@@ -226,6 +375,8 @@ interface GState {
   miter: number;
   dash: number[] | null;
   evenOdd: boolean;
+  /** Outline of the current clip (the area a `shfill` paints). */
+  clipMask: Node | null;
   /** Depth of the container stack when this state was saved (a `clip` opens containers that `grestore` closes). */
   depth: number;
 }
@@ -239,19 +390,124 @@ const cmyk = (c: number, m: number, y: number, k: number): Color => ({ model: 'c
 class Halt extends Error {}
 class ExitLoop extends Error {}
 
+// ── Shadings ──
+
+type Fn = (t: number) => number[];
+const nums_ = (v: Val | undefined): number[] => (typeof v === 'object' && v.k === 'arr' ? v.v.filter((x): x is number => typeof x === 'number') : []);
+const dictOf = (v: Val | undefined): Map<string, Val> | null => (typeof v === 'object' && v.k === 'dict' ? v.v : null);
+const clampTo = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
+
+/** A PostScript function dictionary (types 0 sampled, 2 exponential, 3 stitching) as a JS function; null when unsupported. */
+function buildFunction(v: Val | undefined, depth = 0): Fn | null {
+  const d = dictOf(v);
+  if (!d || depth > 8) return null;
+  const domain = nums_(d.get('Domain'));
+  const d0 = domain[0] ?? 0;
+  const d1 = domain[1] ?? 1;
+  const type = d.get('FunctionType');
+  if (type === 0) {
+    const size = nums_(d.get('Size'))[0] ?? 0;
+    const range = nums_(d.get('Range'));
+    const m = Math.floor(range.length / 2);
+    const src = d.get('DataSource');
+    const bits = d.get('BitsPerSample');
+    if (size < 1 || m < 1 || typeof src !== 'object' || src.k !== 'str' || (bits !== undefined && bits !== 8) || src.v.length < size * m) return null;
+    const enc = nums_(d.get('Encode'));
+    const dec = nums_(d.get('Decode'));
+    const e0 = enc[0] ?? 0;
+    const e1 = enc[1] ?? size - 1;
+    return (t) => {
+      const e = clampTo(e0 + ((t - d0) / (d1 - d0 || 1)) * (e1 - e0), 0, size - 1);
+      const i = Math.floor(e);
+      const j = Math.min(i + 1, size - 1);
+      const f = e - i;
+      const out: number[] = [];
+      for (let c = 0; c < m; c++) {
+        const s = (src.v.charCodeAt(i * m + c) * (1 - f) + src.v.charCodeAt(j * m + c) * f) / 255;
+        const lo = dec[2 * c] ?? (range[2 * c] as number);
+        const hi = dec[2 * c + 1] ?? (range[2 * c + 1] as number);
+        out.push(clampTo(lo + s * (hi - lo), range[2 * c] as number, range[2 * c + 1] as number));
+      }
+      return out;
+    };
+  }
+  if (type === 2) {
+    const c0 = nums_(d.get('C0'));
+    const c1 = nums_(d.get('C1'));
+    const a = c0.length > 0 ? c0 : [0];
+    const b = c1.length > 0 ? c1 : [1];
+    const n = typeof d.get('N') === 'number' ? (d.get('N') as number) : 1;
+    return (t) => a.map((x, i) => x + ((t - d0) / (d1 - d0 || 1)) ** n * ((b[i] ?? x) - x));
+  }
+  if (type === 3) {
+    const fnsVal = d.get('Functions');
+    const fns = typeof fnsVal === 'object' && fnsVal.k === 'arr' ? fnsVal.v.map((f) => buildFunction(f, depth + 1)) : [];
+    if (fns.length === 0 || fns.some((f) => f === null)) return null;
+    const bounds = nums_(d.get('Bounds'));
+    const enc = nums_(d.get('Encode'));
+    return (t) => {
+      let k = 0;
+      while (k < bounds.length && t >= (bounds[k] as number)) k++;
+      const lo = k === 0 ? d0 : (bounds[k - 1] as number);
+      const hi = k === bounds.length ? d1 : (bounds[k] as number);
+      const e0 = enc[2 * k] ?? 0;
+      const e1 = enc[2 * k + 1] ?? 1;
+      return (fns[k] as Fn)(e0 + ((clampTo(t, d0, d1) - lo) / (hi - lo || 1)) * (e1 - e0));
+    };
+  }
+  return null;
+}
+
+/** Samples a function along 0..1 and keeps only the stops that a straight blend between neighbours does not reproduce. */
+function sampledStops(fn: Fn, toColor: (c: number[]) => Color | null): GradientStop[] | null {
+  const N = 64;
+  const samples = Array.from({ length: N }, (_, i) => fn(i / (N - 1)));
+  const keep = new Set([0, N - 1]);
+  const split = (a: number, b: number) => {
+    let worst = 0;
+    let at = -1;
+    for (let i = a + 1; i < b; i++) {
+      const f = (i - a) / (b - a);
+      const dev = Math.max(...(samples[i] as number[]).map((v, c) => Math.abs(v - ((samples[a] as number[])[c] as number) * (1 - f) - ((samples[b] as number[])[c] as number) * f)));
+      if (dev > worst) {
+        worst = dev;
+        at = i;
+      }
+    }
+    if (at >= 0 && worst > 0.005) {
+      keep.add(at);
+      split(a, at);
+      split(at, b);
+    }
+  };
+  split(0, N - 1);
+  const stops: GradientStop[] = [];
+  for (const i of [...keep].sort((a, b) => a - b)) {
+    const color = toColor(samples[i] as number[]);
+    if (!color) return null;
+    stops.push({ offset: i / (N - 1), color, opacity: 1 });
+  }
+  return stops;
+}
+
 export function readEps(bytes: Uint8Array, ids: IdGenerator): EpsResult {
   let text = postscriptOf(bytes);
   if (!text.startsWith('%!')) throw new EpsFormatError('not a PostScript file');
   const [llx, lly, urx, ury] = boundingBox(text);
   // The EPS box is only the artwork's bounds. With a larger artboard in the XMP, keep its size and centre the artwork in it
   // (the exact position is not in the PostScript).
+  // Illustrator's own data has the exact artboard and the artwork's position on it; it wins when it is readable.
+  const board = /^%%Creator:.*Illustrator/m.test(text) ? illustratorArtboard(text) : null;
   const xmp = xmpPageSize(text);
   const bw = urx - llx;
   const bh = ury - lly;
-  const page = xmp && (xmp.width > bw + 1 || xmp.height > bh + 1) ? { width: Math.max(xmp.width, bw), height: Math.max(xmp.height, bh) } : undefined;
-  const padX = page ? (page.width - bw) / 2 : 0;
-  const padY = page ? (page.height - bh) / 2 : 0;
+  const page = board ? { width: board.width, height: board.height } : xmp && (xmp.width > bw + 1 || xmp.height > bh + 1) ? { width: Math.max(xmp.width, bw), height: Math.max(xmp.height, bh) } : undefined;
+  const padX = board ? board.padX : page ? (page.width - bw) / 2 : 0;
+  const padY = board ? board.padY : page ? (page.height - bh) / 2 : 0;
   const warnings: EpsWarning[] = [];
+  const gradients: Gradient[] = [];
+  /** Shading dictionaries stored by `add_res` (Illustrator names them and fills with `/name /Gradient get_res … shfill`). */
+  const shadings = new Map<string, Val>();
   const agm = /^%%BeginResource: procset Adobe_AGM_Core/m.test(text);
   const illustrator = /^%%Creator:.*Illustrator/m.test(text) || /^%AI\d*_/m.test(text);
   if (illustrator) text = stripIllustrator(text, warnings);
@@ -266,7 +522,7 @@ export function readEps(bytes: Uint8Array, ids: IdGenerator): EpsResult {
   const stack: Val[] = [];
   const dicts: Dict[] = [{ k: 'dict', v: new Map() }];
   const gstack: GState[] = [];
-  let gs: GState = { ctm: IDENTITY, fill: BLACK, stroke: BLACK, width: 1, cap: 'butt', join: 'miter', miter: 10, dash: null, evenOdd: false, depth: 1 };
+  let gs: GState = { ctm: IDENTITY, fill: BLACK, stroke: BLACK, width: 1, cap: 'butt', join: 'miter', miter: 10, dash: null, evenOdd: false, clipMask: null, depth: 1 };
   let subpaths: SubPath[] = [];
   let open: SubPath | null = null;
   let cur: Vec2 | null = null;
@@ -348,12 +604,14 @@ export function readEps(bytes: Uint8Array, ids: IdGenerator): EpsResult {
     start = null;
   };
 
+  const toArtboard = (p: Vec2): Vec2 => ({ x: Math.round((p.x - llx + padX) * 1000) / 1000, y: Math.round((ury - p.y + padY) * 1000) / 1000 });
+
   /** Subpaths in artboard space (Y flipped), a closing duplicate of the first point folded into it. */
   const finishedPaths = (): PathNode[] => {
     const out: PathNode[] = [];
     for (const sp of subpaths) {
       if (sp.anchors.length === 0 || (sp.anchors.length === 1 && !sp.closed)) continue;
-      const flip = (p: Vec2): Vec2 => ({ x: Math.round((p.x - llx + padX) * 1000) / 1000, y: Math.round((ury - p.y + padY) * 1000) / 1000 });
+      const flip = toArtboard;
       let anchors: Anchor[] = sp.anchors.map((a) => ({ p: flip(a.p), in: a.in ? flip(a.in) : null, out: a.out ? flip(a.out) : null, kind: 'corner' as const }));
       if (sp.closed && anchors.length > 2) {
         const first = anchors[0] as Anchor;
@@ -415,6 +673,7 @@ export function readEps(bytes: Uint8Array, ids: IdGenerator): EpsResult {
     if (paths.length === 0) return;
     const mask: Node = paths.length === 1 ? (paths[0] as PathNode) : createCompound(ids, paths, evenOdd ? 'evenodd' : 'nonzero');
     mask.appearance = { items: [] };
+    gs = { ...gs, clipMask: mask };
     const target = group ?? createClipGroup(ids, []);
     target.children = [mask] as ClipGroupNode['children'];
     if (!group) emit(target);
@@ -423,6 +682,42 @@ export function readEps(bytes: Uint8Array, ids: IdGenerator): EpsResult {
 
   const grestoreTo = (depth: number) => {
     while (containers.length > depth) containers.pop();
+  };
+
+  /** `shfill`: paints the current clip area with an axial (2) or radial (3) shading as a gradient fill. Returns false when unsupported. */
+  const shade = (dict: Val | undefined): boolean => {
+    const d = dictOf(dict);
+    const mask = gs.clipMask;
+    if (!d || !mask) return false;
+    const type = d.get('ShadingType');
+    const coords = nums_(d.get('Coords'));
+    const fn = buildFunction(d.get('Function'));
+    if (!fn || (type !== 2 && type !== 3) || coords.length < (type === 2 ? 4 : 6)) return false;
+    const probe = fn(0);
+    const toColor = (c: number[]): Color | null => (c.length === 4 ? cmyk(c[0] as number, c[1] as number, c[2] as number, c[3] as number) : c.length === 3 ? rgb(c[0] as number, c[1] as number, c[2] as number) : c.length === 1 ? gray(c[0] as number) : null);
+    if (!toColor(probe)) return false;
+    let stops = sampledStops(fn, toColor);
+    if (!stops) return false;
+    const point = (x: number, y: number): Vec2 => toArtboard(toDevice(x, y));
+    let transform: Matrix;
+    if (type === 2) {
+      transform = gradientTransform(point(coords[0] as number, coords[1] as number), point(coords[2] as number, coords[3] as number));
+    } else {
+      // Radial: the outer circle is the unit circle; an inner radius becomes the start of the ramp.
+      const [, , r0, x1, y1, r1] = coords as [number, number, number, number, number, number];
+      if (r1 <= 0) return false;
+      const k = clamp01(r0 / r1);
+      if (k > 0) stops = [{ ...(stops[0] as GradientStop), offset: 0 }, ...stops.map((s) => ({ ...s, offset: k + (1 - k) * s.offset }))];
+      const [a, b, c, dd] = gs.ctm;
+      const aspect = Math.hypot(c, dd) / (Math.hypot(a, b) || 1);
+      transform = gradientTransform(point(x1, y1), point(x1 + r1, y1), aspect);
+    }
+    const gradient: Gradient = { id: ids(), name: '', type: type === 2 ? 'linear' : 'radial', stops };
+    gradients.push(gradient);
+    const fill = cloneNode(mask, ids, new Map());
+    fill.appearance = { items: [{ kind: 'fill', paint: { type: gradient.type, gradientId: gradient.id, transform }, opacity: 1, modifiers: [] }] };
+    emit(fill);
+    return true;
   };
 
   // ── Execution ──
@@ -516,7 +811,22 @@ export function readEps(bytes: Uint8Array, ids: IdGenerator): EpsResult {
         for (const op of alias) exec(op, depth);
         return;
       }
-      if (name === 'add_res') { pop(); pop(); pop(); return; }
+      if (name === 'level2' || name === 'level3') { stack.push(true); return; } // the prolog that sets them is not run
+      if (name === 'add_res') {
+        const kind = pop();
+        const value = pop();
+        const key = pop();
+        if (typeof kind === 'object' && kind.k === 'lit' && kind.v === 'Gradient' && typeof key === 'object' && key.k === 'lit') shadings.set(key.v, value);
+        return;
+      }
+      if (name === 'get_res') {
+        const kind = pop();
+        const key = pop();
+        const found = typeof kind === 'object' && kind.k === 'lit' && kind.v === 'Gradient' && typeof key === 'object' && key.k === 'lit' ? shadings.get(key.v) : undefined;
+        stack.push(found ?? { k: 'lit', v: 'resource' });
+        return;
+      }
+      if (name === 'clonedict') return;
       if (name === 'rp') return; // repeat-encoding shorthand inside font encodings
       if (/^[A-Z]{6}[+]/.test(name)) return; // an embedded font's name, operand of nf / msf
       if (AGM_TEXT.has(name)) { warn('text'); stack.length = 0; return; }
@@ -545,7 +855,16 @@ export function readEps(bytes: Uint8Array, ids: IdGenerator): EpsResult {
         const at = stack.map((v) => typeof v === 'object' && v.k === 'mark').lastIndexOf(true);
         const items = stack.splice(at < 0 ? 0 : at + 1);
         if (at >= 0) stack.pop();
-        stack.push(name === ']' ? { k: 'arr', v: items } : { k: 'dict', v: new Map() });
+        if (name === ']') {
+          stack.push({ k: 'arr', v: items });
+          return;
+        }
+        const entries = new Map<string, Val>();
+        for (let k = 0; k + 1 < items.length; k += 2) {
+          const key = items[k] as Val;
+          if (typeof key === 'object' && key.k === 'lit') entries.set(key.v, items[k + 1] as Val);
+        }
+        stack.push({ k: 'dict', v: entries });
         return;
       }
       case 'true': stack.push(true); return;
@@ -623,6 +942,10 @@ export function readEps(bytes: Uint8Array, ids: IdGenerator): EpsResult {
       case 'stroke': paint(false, true); newPath(); return;
       case 'clip': clip(false); return;
       case 'eoclip': clip(true); return;
+      case 'shfill': {
+        if (!shade(stack.pop())) warn('gradient');
+        return;
+      }
       case 'rectfill': case 'rectstroke': case 'rectclip': {
         const [x, y, w, h] = nums(4) as [number, number, number, number];
         newPath();
@@ -725,5 +1048,11 @@ export function readEps(bytes: Uint8Array, ids: IdGenerator): EpsResult {
       warn('halted', error instanceof Error ? error.message : String(error));
     }
   }
-  return { width: page?.width ?? bw, height: page?.height ?? bh, ...(page ? { page } : {}), nodes: root, warnings };
+  // Paths with no fill or stroke (outlines, guides, masks' shapes) are not drawn by the PostScript: take them from the native data.
+  for (const path of board?.unpainted ?? []) {
+    const node = createPath(ids, path.anchors, path.closed);
+    node.appearance = { items: [] };
+    root.push(node);
+  }
+  return { width: page?.width ?? bw, height: page?.height ?? bh, ...(page ? { page } : {}), gradients, nodes: root, warnings };
 }

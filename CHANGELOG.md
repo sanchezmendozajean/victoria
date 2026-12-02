@@ -1,6 +1,9 @@
 # Changelog
 
-## Sin publicar — Degradado de puntos
+## Sin publicar — Degradado de puntos y EPS con degradados
+- **EPS de Illustrator: la mesa de trabajo conserva su tamaño y la ilustración su posición.** Se leen los datos nativos que Illustrator guarda dentro del EPS (Zstandard; nuevo decodificador `core/io/zstd.ts`, sin dependencias). Antes la mesa tomaba el rectángulo de la ilustración.
+- **EPS de Illustrator: se recuperan los trazados sin relleno ni trazo** (por ejemplo los contornos de plantilla de una camiseta), que el PostScript no dibuja pero los datos nativos sí guardan. Se ven en modo contorno o al seleccionarlos.
+- **Abrir EPS de Illustrator con degradados**: el lector entiende los `shfill` axiales y radiales (muestras ASCII85, `level3{…}if`) y los importa como relleno degradado; antes las cadenas ASCII85 desordenaban el resto del archivo y avisaba «operadores no admitidos». Los fuentes incrustados ya no se ejecutan. El texto sigue sin leerse (aviso «texto»).
 - **Modificador › Convertir en forma › Semitono (degradado de puntos)**: convierte el relleno en una rejilla de puntos cuyo tamaño crece a lo largo de una rampa (lineal con ángulo, o radial desde el centro). Parámetros propios: rejilla (tresbolillo o cuadrada), separación, ángulo de la rejilla, ángulo/perfil de la rampa, inicio y fin (%), radio al inicio y al final, y si el punto debe caer entero dentro del contorno. Para que el color siga al degradado, pinta el relleno con el mismo degradado. Tope de 20 000 puntos (la separación crece si se supera). Nuevo ícono `halftone`.
 
 ## 0.2.3 — Transparencia de degradados en PDF

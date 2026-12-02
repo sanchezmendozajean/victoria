@@ -320,6 +320,7 @@ export class DocumentManager {
     board.h = result.height;
     delete board.preset;
     layer.children = result.nodes as typeof layer.children;
+    document.resources.gradients.push(...result.gradients);
     const opened = this.adopt(new DocumentSession(document, { ids: this.ids }), null);
     const skipped = [...new Set(result.warnings.map((w) => names.epsItem(w.code)))];
     if (skipped.length > 0) await this.deps.prompts.reportError(names.epsSkipped(skipped.join(', ')));

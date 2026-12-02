@@ -1,3 +1,4 @@
+import { zstdCompressSync } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
 import { readEps, sequentialIds, type AppearanceItem, type ClipGroupNode, type CompoundNode, type Node, type PathNode } from '..';
 
@@ -225,5 +226,85 @@ describe('Illustrator EPS saved with the Adobe_AGM procsets ("AI11EPS")', () => 
 
   it('a malformed program says where it failed', () => {
     expect(() => read(`${HEADER}0 0 moveto add add add\n`)).toThrow(/stack underflow after: .*add/);
+  });
+
+  /** ASCII85 of a byte list (what Illustrator writes sampled shading functions as). */
+  const a85 = (data: number[]): string => {
+    let out = '';
+    for (let i = 0; i < data.length; i += 4) {
+      const chunk = data.slice(i, i + 4);
+      let v = 0;
+      for (let k = 0; k < 4; k++) v = v * 256 + (chunk[k] ?? 0);
+      const digits: number[] = [];
+      for (let k = 0; k < 5; k++) {
+        digits.unshift((v % 85) + 33);
+        v = Math.floor(v / 85);
+      }
+      out += String.fromCharCode(...digits.slice(0, chunk.length + 1));
+    }
+    return `<~${out}~>`;
+  };
+
+  const withShading = (kind: 2 | 3, data: number[]) =>
+    AGM.replace(
+      'grestore grestore pgrs',
+      [
+        'level3{ gsave clp [2 0 0 2 10 10 ]ct /0 <<',
+        `/ShadingType ${kind} /ColorSpace /0 /CSA get_res`,
+        `/Coords ${kind === 2 ? '[0 0 1 0 ]' : '[0 0 0 0 0 1 ]'} /Domain [0 1 ] /Extend[ true true]`,
+        '/Function << /Domain[0 1 ] /FunctionType 3 /Functions [ << /Domain[0 1 ] /Range[0 1 0 1 0 1 0 1 ] /FunctionType 0 /Order 1',
+        `/DataSource ${a85(data)} /BitsPerSample 8 /Encode [0 1 ] /Decode [0 1 0 1 0 1 0 1 ] /Size [2 ] >> ] /Bounds [] /Encode [0 1 ] >>`,
+        '>>/Gradient add_res /0 /Gradient get_res clonedict shfill grestore }if',
+        'level3 not{ gsave 1 2 3 bogus grestore }if',
+        'grestore grestore pgrs',
+      ].join('\r'),
+    );
+  const GRADIENT_DATA = [0, 0, 0, 0, 255, 0, 255, 0]; // CMYK 0 0 0 0 → 1 0 1 0
+
+  it('reads an axial gradient from shfill (level3 branch, ASCII85 samples) as a gradient fill of the clip', () => {
+    const r = read(withShading(2, GRADIENT_DATA));
+    expect(r.warnings.map((w) => w.code)).toEqual(['text']);
+    expect(r.gradients).toHaveLength(1);
+    const g = r.gradients[0]!;
+    expect(g.type).toBe('linear');
+    expect(g.stops.map((s) => s.offset)).toEqual([0, 1]);
+    expect(g.stops[0]!.color).toEqual({ model: 'cmyk', values: [0, 0, 0, 0] });
+    expect(g.stops[1]!.color).toEqual({ model: 'cmyk', values: [100, 0, 100, 0] });
+    const clip = r.nodes[0] as ClipGroupNode;
+    const painted = (clip.children as PathNode[]).find((c) => (fillOf(c) as { paint: { type: string } } | undefined)?.paint.type === 'linear')!;
+    const paint = (fillOf(painted) as unknown as { paint: { gradientId: string; transform: number[] } }).paint;
+    expect(paint.gradientId).toBe(g.id);
+    // The axis (0,0)→(1,0) scaled by 2 and moved by (10,10), already in Y-down artboard space.
+    expect(paint.transform.map((v) => Math.abs(Math.round(v * 1000) / 1000))).toEqual([2, 0, 0, 2, 10, 10]);
+    expect(painted.anchors).toHaveLength(4); // the clip area
+  });
+
+  it('reads a radial shading as a radial gradient', () => {
+    const r = read(withShading(3, GRADIENT_DATA));
+    expect(r.gradients[0]!.type).toBe('radial');
+  });
+
+  it('skips the subset fonts that Illustrator embeds in the page', () => {
+    const font = ['%ADOBeginSubsetFont: Foo Initial', '/Encoding 256 array', '0 1 255 {1 index exch /.notdef put} for', 'dup 65 /A put def', '%ADOEndSubsetFont'].join('\r');
+    const r = read(AGM.replace('%%IncludeResource: font Foo', `${font}\r%%IncludeResource: font Foo`));
+    expect(r.warnings.map((w) => w.code)).toEqual(['text']);
+  });
+
+  it("takes the artboard's size and the artwork's position from Illustrator's native data (Zstandard inside ASCII85)", () => {
+    // Native data: the artwork's bounds and a 200 × 100 artboard that starts 10 pt left of the artwork and ends 10 pt above it.
+    const native = ['%%BoundingBox: 110 20 210 70', '%%HiResBoundingBox: 110 20 210 70', '%_100 80 /RealPointRelToROrigin', '%_ (PositionPoint1) ,', '%_300 -20 /RealPointRelToROrigin', '%_ (PositionPoint2) ,', '120 30 m', '160 30 l', '160 60 l', 'h', 'n', '1000 30 m', '1010 30 l', 'N'].join('\r\n');
+    const packed = a85([...zstdCompressSync(Buffer.from(native))]).slice(2, -2);
+    const lines = packed.match(/.{1,70}/g)!.map((l) => `%${l}`);
+    const eps = [AGM, '%AI9_PrivateDataBegin', '%AI24_DataStream', ...lines, '%AI9_PrivateDataEnd'].join('\r');
+    const r = read(eps);
+    expect([r.width, r.height]).toEqual([200, 100]);
+    const [, shape] = (r.nodes[0] as ClipGroupNode).children as PathNode[];
+    expect(shape!.anchors.map((a) => [a.p.x, a.p.y])).toEqual([[20, 20], [50, 20], [50, 50]]); // the artwork moved by (10, 10)
+    // An unpainted path of the native data (the PostScript never draws it) comes back unpainted; one outside the artwork's bounds does not.
+    expect(r.nodes).toHaveLength(2);
+    const hidden = r.nodes[1] as PathNode;
+    expect(hidden.appearance.items).toEqual([]);
+    expect(hidden.closed).toBe(true);
+    expect(hidden.anchors.map((a) => [a.p.x, a.p.y])).toEqual([[20, 50], [60, 50], [60, 20]]);
   });
 });
