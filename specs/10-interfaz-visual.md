@@ -164,7 +164,7 @@ Zoom (campo editable + ▾) · navegador de mesas (◂ nombre ▾ ▸) · herram
 | Pestaña de Espacio | ver sección 5 |
 | Menú | 12 px, fila 26 px, **ícono 16 px obligatorio a la izquierda**, atajo alineado a la derecha en `--text-muted`, submenú ▸, separadores |
 | Tooltip | Nombre + atajo en chip: "Pluma  (P)", demora 500 ms |
-| Diálogo | Título 13 px, cuerpo con secciones, casilla "Previsualizar" a la izquierda del pie, Cancelar / Aceptar a la derecha |
+| Diálogo | Título 13 px, cuerpo con secciones, casilla "Previsualizar" a la izquierda del pie, Cancelar / Aceptar a la derecha Al abrirse, el **primer control activo** del cuerpo (el primer campo, lista o casilla habilitados y visibles, sin contar la cabecera ni los botones del pie) recibe el foco, y un campo numérico queda con su texto seleccionado; lo hace `DialogTitle`, así que vale para todos los diálogos. Un popover (el selector de color) no roba el foco, y un diálogo que ya enfocó algo por sí mismo se respeta. |
 | Notificación (toast) | Abajo a la derecha, ícono + texto + acción |
 
 ### Comportamiento de los campos numéricos

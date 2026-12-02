@@ -1,6 +1,7 @@
 # Changelog
 
 ## Sin publicar — Degradado de puntos y EPS con degradados
+- **Diálogos: se enfoca siempre el primer control activo** (por ejemplo «Horizontal» en Transformar → Mover), con el texto de un campo numérico seleccionado, listo para escribir. Vale para todos los diálogos que usan la cabecera común; el selector de color, que es un popover, no roba el foco.
 - **Selector de color con dos pestañas, «Color» y «Muestras»**: la segunda muestra el color actual, las muestras del documento (con selector de grupo cuando hay varios) y los colores recientes; un clic toma el color en vivo. Se abre en la última pestaña usada y sirve también en los campos de color de los modificadores.
 - **Semitono: los puntos ya no se deforman** cuando se redimensiona el objeto (antes salían como elipses): se calculan en el espacio de la página y mantienen su radio y separación; al estirar el objeto cambia la cantidad de puntos, no su forma.
 - **Un solo selector de color**: el color de los modificadores (Sombra, Resplandor…) y el color del lienzo en las propiedades del Espacio usaban el selector nativo del navegador; ahora abren el mismo selector de Victoria (nuevo componente `ColorField`), por encima de los diálogos, con cambios en vivo y «Agregar a Muestras».
