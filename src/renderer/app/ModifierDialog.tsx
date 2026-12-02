@@ -13,6 +13,7 @@ import {
   type Params,
 } from '../../core';
 import { ptToUnit, unitToPt } from '../canvas/units';
+import { ColorField } from '../components/ColorField';
 import { NumberInput } from '../components/NumberInput';
 import { useDocuments } from '../documents';
 import { t, type TranslationKey } from '../i18n';
@@ -160,7 +161,7 @@ function ModifierForm({ dialog, session }: { dialog: NonNullable<ReturnType<type
         return (
           <Row key={field.key}>
             <span className="vc-plabel" style={{ flex: 1 }}>{label}</span>
-            <input type="color" aria-label={label} data-testid={`mod-${field.key}`} value={typeof value === 'string' ? value : '#000000'} onChange={(e) => set(field.key, e.target.value)} />
+            <ColorField label={label} testId={`mod-${field.key}`} value={typeof value === 'string' ? value : '#000000'} onChange={(hex) => set(field.key, hex)} />
           </Row>
         );
     }

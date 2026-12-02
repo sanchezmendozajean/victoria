@@ -88,7 +88,8 @@
 /* Popover: anchored to the chip, no backdrop. */
 .vc-popover {
   position: fixed;
-  z-index: 1500;
+  /* Above the dialogs (2100): it also opens from colour fields inside them. */
+  z-index: 2200;
 }
 
 .vc-picker__left {
@@ -108,4 +109,89 @@
 }
 .vc-picker__rgb {
   margin-top: 10px;
+}
+
+/* Tabs: the colour picker itself, and the swatches of the document with the recent colours. */
+.vc-dialog .vc-picker__tabs {
+  display: flex;
+  gap: 2px;
+  /* Closer to the title than the usual body gap (14px). */
+  margin-top: 4px;
+  margin-bottom: 10px;
+  border-bottom: 1px solid var(--border);
+}
+.vc-picker__tab {
+  padding: 5px 12px;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: none;
+  color: var(--text-muted);
+  font: inherit;
+  font-size: var(--fs-label);
+  cursor: pointer;
+}
+.vc-picker__tab:hover {
+  color: var(--text);
+}
+.vc-picker__tab.is-active {
+  border-bottom-color: var(--accent);
+  color: var(--text);
+}
+.vc-picker__library {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  /* As tall as the colour tab, so the picker does not change size when switching. */
+  height: 290px;
+  margin-bottom: 10px;
+}
+.vc-picker__libhead {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+}
+.vc-picker__current {
+  width: 40px;
+}
+.vc-picker__libscroll {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 6px;
+  min-height: 0;
+  overflow-y: auto;
+  /* Room for the hover ring of the chips at the edges (the scroll area would clip it). */
+  margin: -3px;
+  padding: 3px;
+}
+.vc-picker__libscroll .vc-picker__caption {
+  text-align: left;
+}
+.vc-picker__empty {
+  color: var(--text-muted);
+  font-size: var(--fs-label);
+}
+.vc-picker__chips {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  gap: 3px;
+}
+.vc-picker__chip {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  border: 0;
+  border-radius: 2px;
+  cursor: pointer;
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.35);
+}
+.vc-picker__chip:hover {
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.35), 0 0 0 1px var(--text);
+}
+.vc-picker__chip:focus-visible {
+  outline: 1px solid var(--accent);
+  outline-offset: 1px;
 }

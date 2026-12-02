@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { combineCommands, setGrid, setSpaceCanvasColor } from '../../core';
 import { ptToUnit, unitToPt } from '../canvas/units';
+import { ColorField } from '../components/ColorField';
 import { NumberInput } from '../components/NumberInput';
 import { useDocuments } from '../documents';
 import { t } from '../i18n';
@@ -71,7 +72,7 @@ function PropertiesForm({ spaceId }: { spaceId: string }) {
         {row(t('space.propsGridSize'), <NumberInput value={size} onCommit={setSize} min={0.001} suffix={units} lengthUnit={units} step={1} decimals={3} width={110} testId="space-grid-size" tooltip={t('space.propsGridSize')} />)}
         {row(t('space.propsSubdivisions'), <NumberInput value={subdivisions} onCommit={setSubdivisions} min={1} decimals={0} width={110} testId="space-grid-subdivisions" tooltip={t('space.propsSubdivisions')} />)}
         <CheckRow checked={themeColor} label={t('space.propsCanvasTheme')} testId="space-canvas-theme" onChange={setThemeColor} />
-        {row(t('space.propsCanvasColor'), <input type="color" aria-label={t('space.propsCanvasColor')} data-testid="space-canvas-color" disabled={themeColor} value={color} onChange={(e) => setColor(e.target.value)} />)}
+        {row(t('space.propsCanvasColor'), <ColorField label={t('space.propsCanvasColor')} testId="space-canvas-color" disabled={themeColor} value={color} onChange={setColor} />)}
         <div className="vc-dialog__buttons">
           <button type="button" className="vc-dialog__button" data-testid="space-props-cancel" onClick={close}>
             <Icon id="close" size={14} />

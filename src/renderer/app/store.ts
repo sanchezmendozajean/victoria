@@ -103,7 +103,7 @@ interface UiState {
   /** Fill and stroke of the next object drawn (and what the toolbar shows with nothing selected). */
   newLook: Appearance;
   /** Colour picker dialog (double click on the fill or stroke chip). */
-  colorPicker: { target: 'fill' | 'stroke'; anchor: { left: number; top: number; right: number; bottom: number }; item?: { nodeId: string; index: number; color: Color }; /** A gradient stop of the selection's gradient (sorted index) being recoloured. */ stop?: { index: number; color: Color; item?: number } } | null;
+  colorPicker: { target: 'fill' | 'stroke'; anchor: { left: number; top: number; right: number; bottom: number }; item?: { nodeId: string; index: number; color: Color }; /** A gradient stop of the selection's gradient (sorted index) being recoloured. */ stop?: { index: number; color: Color; item?: number }; /** Any other colour field (a modifier's colour, the canvas colour…): the picker edits this colour and reports it, without touching the paint. */ custom?: { color: Color; onChange(color: Color): void } } | null;
   /** Layer that receives new objects when nothing is selected, per Space (Layers panel). */
   activeLayer: Record<string, string>;
   /** Character and paragraph attributes of the next text created (and shown by the panels with no text selected). */
@@ -164,7 +164,12 @@ interface UiState {
   /** Opens the colour popover next to `anchor` (the chip that was clicked). */
   /** `item` points the picker at one fill or stroke of an object (panel Apariencia) instead of the selection's look. */
   openColorPicker(target: 'fill' | 'stroke', anchor: Element, item?: { nodeId: string; index: number; color: Color }, stop?: { index: number; color: Color; item?: number }): void;
+  /** The same picker for a colour that is not the paint of the selection: `onChange` gets every change (live) and the original colour back on cancel. */
+  openColorPickerFor(anchor: Element, color: Color, onChange: (color: Color) => void): void;
   closeColorPicker(): void;
+  /** The tab the colour picker opens on (the last one used). */
+  colorPickerTab: 'color' | 'swatches';
+  setColorPickerTab(tab: 'color' | 'swatches'): void;
   setActivePaint(target: 'fill' | 'stroke'): void;
   setActiveItem(item: { nodeId: string; index: number } | null): void;
   setKeyObject(id: string | null): void;
@@ -308,6 +313,7 @@ export const useUi = create<UiState>()((set, get) => ({
   transformDialog: null,
   newLook: defaultAppearance(),
   colorPicker: null,
+  colorPickerTab: 'color',
   textStyle: { fontFamily: 'Arial', fontStyle: 'Regular', size: 12 },
   paragraphStyle: {},
   pendingTextStyle: null,
@@ -369,7 +375,12 @@ export const useUi = create<UiState>()((set, get) => ({
     const r = anchor.getBoundingClientRect();
     set({ colorPicker: { target, anchor: { left: r.left, top: r.top, right: r.right, bottom: r.bottom }, ...(item ? { item } : {}), ...(stop ? { stop } : {}) }, activePaint: target });
   },
+  openColorPickerFor: (anchor, color, onChange) => {
+    const r = anchor.getBoundingClientRect();
+    set({ colorPicker: { target: 'fill', anchor: { left: r.left, top: r.top, right: r.right, bottom: r.bottom }, custom: { color, onChange } } });
+  },
   closeColorPicker: () => set({ colorPicker: null }),
+  setColorPickerTab: (colorPickerTab) => set({ colorPickerTab }),
   setActivePaint: (activePaint) => set({ activePaint, activeItem: null }),
   setActiveItem: (activeItem) => set({ activeItem }),
   setKeyObject: (keyObject) => set({ keyObject }),

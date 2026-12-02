@@ -134,3 +134,25 @@
 .vc-field__arrows button:hover:not(:disabled) {
   color: var(--icon-active);
 }
+
+/* Chip of a colour field (ColorField): opens the colour picker. */
+.vc-colorfield {
+  flex: none;
+  width: 44px;
+  height: var(--h-control);
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  cursor: pointer;
+}
+.vc-colorfield:hover:not(:disabled) {
+  border-color: var(--text-muted);
+}
+.vc-colorfield:focus-visible {
+  outline: 1px solid var(--accent);
+  outline-offset: 1px;
+}
+.vc-colorfield:disabled {
+  opacity: 0.4;
+  cursor: default;
+}

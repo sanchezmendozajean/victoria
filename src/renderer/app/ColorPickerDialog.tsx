@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState } from 'react';
-import { COLOR_CHANNELS, editGradients, setPaintItem, sortStops, type Gradient, colorToCss, colorToHex, convertColor, deepClone, hexToColor, toWebSafe, type Appearance, type Color, type Paint, type DocumentSession } from '../../core';
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { addSwatch, addSwatches, COLOR_CHANNELS, editGradients, setPaintItem, sortStops, type Gradient, colorToCss, colorToHex, convertColor, deepClone, hexToColor, toWebSafe, type Appearance, type Color, type Paint, type DocumentSession, type Swatch } from '../../core';
 import { canvasApi } from '../canvas/api';
 import { Icon } from '../components/Icon';
 import { NumberInput } from '../components/NumberInput';
@@ -7,7 +7,7 @@ import { tip } from '../components/Tooltip';
 import { channelGradient, solidColorOf } from '../panels/FillPanel';
 import { CheckRow, Choice, Row, Slider } from '../panels/kit';
 import { usePaintLook } from '../panels/PaintWidget';
-import { rememberColor } from '../panels/recentColors';
+import { loadRecentColors, recentColorsVersion, rememberColor, subscribeRecentColors } from '../panels/recentColors';
 import { t } from '../i18n';
 import { applyPaint as applyLookPaint, nextPaintKey } from './paintActions';
 import { useUi } from './store';
@@ -22,13 +22,13 @@ export function ColorPickerDialog() {
   if (!picker) return null;
   const target = picker.target;
   const paint = look[target];
-  const original = picker.stop ? picker.stop.color : picker.item ? picker.item.color : !paint.mixed ? solidColorOf(paint.value, resources) : null;
-  return <PickerForm key={`${target}:${picker.item?.nodeId ?? ''}:${picker.item?.index ?? ''}:${picker.stop?.index ?? ''}`} item={picker.item} stop={picker.stop} gradientIds={ctx?.ids} anchor={picker.anchor} target={target} original={original ?? { model: 'rgb', values: [0, 0, 0] }} hasSelection={!!picker.item || (!!ctx && ctx.leaves.length > 0)} session={ctx?.session} />;
+  const original = picker.custom ? picker.custom.color : picker.stop ? picker.stop.color : picker.item ? picker.item.color : !paint.mixed ? solidColorOf(paint.value, resources) : null;
+  return <PickerForm key={`${target}:${picker.item?.nodeId ?? ''}:${picker.item?.index ?? ''}:${picker.stop?.index ?? ''}${picker.custom ? ':custom' : ''}`} custom={picker.custom} item={picker.item} stop={picker.stop} gradientIds={ctx?.ids} anchor={picker.anchor} target={target} original={original ?? { model: 'rgb', values: [0, 0, 0] }} hasSelection={!picker.custom && (!!picker.item || (!!ctx && ctx.leaves.length > 0))} session={ctx?.session} swatches={resources.swatches} />;
 }
 
 type Anchor = { left: number; top: number; right: number; bottom: number };
 const POPOVER_W = 400;
-const POPOVER_H = 440;
+const POPOVER_H = 520;
 
 /** Beside the anchor when it fits (the panels live on the right, so usually to its left), kept inside the window. */
 function placeBeside(anchor: Anchor): { left: number; top: number } {
@@ -40,7 +40,7 @@ function placeBeside(anchor: Anchor): { left: number; top: number } {
   return { left, top };
 }
 
-function PickerForm({ target, original, hasSelection, session, anchor, item, stop, gradientIds }: { item: { nodeId: string; index: number } | undefined; stop: { index: number; item?: number } | undefined; gradientIds: string[] | undefined; target: 'fill' | 'stroke'; original: Color; hasSelection: boolean; session: DocumentSession | undefined; anchor: Anchor }) {
+function PickerForm({ target, original, hasSelection, session, anchor, item, stop, gradientIds, custom, swatches }: { swatches: readonly Swatch[]; custom: { color: Color; onChange(color: Color): void } | undefined; item: { nodeId: string; index: number } | undefined; stop: { index: number; item?: number } | undefined; gradientIds: string[] | undefined; target: 'fill' | 'stroke'; original: Color; hasSelection: boolean; session: DocumentSession | undefined; anchor: Anchor }) {
   const close = useUi((s) => s.closeColorPicker);
   const initial = convertColor(original, 'hsb');
   const [hsb, setHsb] = useState<[number, number, number]>([initial.values[0] ?? 0, initial.values[1] ?? 0, initial.values[2] ?? 0]);
@@ -51,9 +51,18 @@ function PickerForm({ target, original, hasSelection, session, anchor, item, sto
   const key = useRef(nextPaintKey());
   const applied = useRef(false);
   const savedLook = useRef<Appearance>(deepClone(useUi.getState().newLook) as Appearance);
+  // "Agregar a Muestras": the swatches added from here, and where the history stood when the picker opened (see `cancel`).
+  const added = useRef<Swatch[]>([]);
+  const startLength = useRef(session?.historyLength ?? 0);
+  const [justAdded, setJustAdded] = useState(false);
 
   // Pointed at one item of the Appearance list the paint goes there; otherwise to the selection and the next objects.
   const applyPaint = (to: 'fill' | 'stroke', paint: Paint, mergeKey: string) => {
+    if (custom) {
+      // Another colour field: report the colour, the paint of the selection stays as it is.
+      if (paint.type === 'solid') custom.onChange(paint.color);
+      return;
+    }
     const space = session?.document.spaces.find((sp) => sp.id === session.document.activeSpaceId);
     if (stop && session && space && gradientIds && paint.type === 'solid') {
       // Recolouring a gradient stop: keep the stop's own opacity, take only the colour.
@@ -94,12 +103,46 @@ function PickerForm({ target, original, hasSelection, session, anchor, item, sto
     close();
   };
   const cancel = () => {
-    if (applied.current) {
-      useUi.getState().setNewLook(savedLook.current);
-      // With a selection the live preview is one history entry (same merge key): drop it.
-      if (hasSelection) session?.rollback();
+    if (applied.current && !custom) useUi.getState().setNewLook(savedLook.current);
+    if (applied.current && custom) custom.onChange(original);
+    if (session && (applied.current || added.current.length > 0)) {
+      // Drop everything the picker wrote (the live preview, and the swatches that were added on top of it), then put back the
+      // swatches: cancelling undoes the colour, not a swatch that was added on purpose.
+      if (hasSelection || added.current.length > 0) while (session.historyLength > startLength.current && session.rollback());
+      if (added.current.length > 0) session.run(addSwatches(added.current));
     }
     close();
+  };
+
+  // Swatches of the document and recently used colours: a click takes that colour, live like any other change.
+  // The picker opens on the tab used last: a person who works from swatches keeps landing there.
+  const tab = useUi((s) => s.colorPickerTab);
+  const setTab = useUi((s) => s.setColorPickerTab);
+  const [swatchGroup, setSwatchGroup] = useState('');
+  useSyncExternalStore(subscribeRecentColors, recentColorsVersion);
+  const recents = loadRecentColors();
+  const groups = [...new Set(swatches.map((sw) => sw.group).filter((g): g is string => !!g))];
+  const listed = swatchGroup === '' ? swatches : swatches.filter((sw) => (sw.group ?? '') === (swatchGroup === '__none__' ? '' : swatchGroup));
+  const pickSwatch = (sw: Swatch) => {
+    setFromColor(sw.color);
+    // A global swatch keeps its link when the picker edits the paint of the selection (not a gradient stop, nor another colour field).
+    if (sw.global && !custom && !stop) applyPaint(target, { type: 'swatch', swatchId: sw.id }, key.current);
+  };
+
+  /** Adds the colour being edited to the document's swatches; the picker stays open. */
+  const addToSwatches = () => {
+    if (!session) return;
+    const hex = colorToHex(color);
+    const have = session.document.resources.swatches;
+    if (!added.current.some((sw) => colorToHex(sw.color) === hex)) {
+      const swatch: Swatch = { id: session.ids(), name: t('swatches.newName', { n: have.length + added.current.length + 1 }), color, global: false };
+      added.current.push(swatch);
+      session.run(addSwatch(swatch));
+      // The live preview's history entry is no longer the last one: the next change starts a new one.
+      key.current = nextPaintKey();
+    }
+    setJustAdded(true);
+    window.setTimeout(() => setJustAdded(false), 1500);
   };
 
   const samplingRef = useRef(false);
@@ -218,6 +261,15 @@ function PickerForm({ target, original, hasSelection, session, anchor, item, sto
         }}
       >
         <DialogTitle icon="paint-color" onClose={cancel}>{t('picker.title')}</DialogTitle>
+        <div className="vc-picker__tabs" role="tablist">
+          {(['color', 'swatches'] as const).map((id) => (
+            <button key={id} type="button" role="tab" aria-selected={tab === id} className={`vc-picker__tab${tab === id ? ' is-active' : ''}`} data-testid={`picker-tab-${id}`} onClick={() => setTab(id)}>
+              {t(id === 'color' ? 'picker.tabColor' : 'picker.swatches')}
+            </button>
+          ))}
+        </div>
+        {tab === 'color' && (
+        <>
         <div className="vc-picker__body">
           <div
             ref={square}
@@ -309,7 +361,58 @@ function PickerForm({ target, original, hasSelection, session, anchor, item, sto
             );
           })}
         </div>
+        </>
+        )}
+        {tab === 'swatches' && (
+          <div className="vc-picker__library" data-testid="picker-library">
+            <div className="vc-picker__libhead">
+              <span className="vc-picker__swatch vc-picker__current" style={{ background: colorToCss(color) }} aria-label={t('picker.real')} />
+              <span className="vc-picker__caption">{colorToHex(color)}</span>
+              <span style={{ flex: 1 }} />
+              {(groups.length > 1 || (groups.length > 0 && swatches.some((sw) => !sw.group))) && (
+                <Choice
+                  value={swatchGroup}
+                  label={t('swatches.group')}
+                  testId="picker-swatch-group"
+                  width={130}
+                  options={[
+                    { id: '', label: t('swatches.all') },
+                    ...groups.map((g) => ({ id: g, label: g })),
+                    ...(swatches.some((sw) => !sw.group) ? [{ id: '__none__', label: t('swatches.ungrouped') }] : []),
+                  ]}
+                  onChange={(v) => setSwatchGroup(String(v))}
+                />
+              )}
+            </div>
+            <div className="vc-picker__libscroll">
+              <span className="vc-picker__caption">{t('picker.swatches')}</span>
+              {listed.length > 0 ? (
+                <div className="vc-picker__chips" data-testid="picker-swatches">
+                  {listed.map((sw) => (
+                    <button key={sw.id} type="button" className="vc-picker__chip" style={{ background: colorToCss(sw.color) }} aria-label={sw.name} {...tip(sw.name)} data-testid="picker-swatch" onClick={() => pickSwatch(sw)} />
+                  ))}
+                </div>
+              ) : (
+                <span className="vc-picker__empty">{t('picker.noSwatches')}</span>
+              )}
+              {recents.length > 0 && (
+                <>
+                  <span className="vc-picker__caption">{t('picker.recent')}</span>
+                  <div className="vc-picker__chips" data-testid="picker-recents">
+                    {recents.map((c, i) => (
+                      <button key={`${colorToHex(c)}${i}`} type="button" className="vc-picker__chip" style={{ background: colorToCss(c) }} aria-label={colorToHex(c)} {...tip(colorToHex(c))} data-testid="picker-recent" onClick={() => setFromColor(c)} />
+                    ))}
+                  </div>
+                </>
+              )}
+            </div>
+          </div>
+        )}
         <div className="vc-dialog__buttons">
+          <button type="button" className="vc-dialog__button" style={{ marginRight: 'auto' }} disabled={!session} {...tip(t('picker.addToSwatchesTip'))} data-testid="picker-add-swatch" onClick={addToSwatches}>
+            <Icon id={justAdded ? 'check' : 'swatch-new'} size={14} />
+            {justAdded ? t('picker.addedToSwatches') : t('picker.addToSwatches')}
+          </button>
           <button type="button" className="vc-dialog__button" data-testid="picker-cancel" onClick={cancel}>
             <Icon id="close" size={14} />
             {t('dialog.cancel')}

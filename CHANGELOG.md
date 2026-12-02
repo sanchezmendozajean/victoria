@@ -1,7 +1,10 @@
 # Changelog
 
 ## Sin publicar — Degradado de puntos y EPS con degradados
+- **Selector de color con dos pestañas, «Color» y «Muestras»**: la segunda muestra el color actual, las muestras del documento (con selector de grupo cuando hay varios) y los colores recientes; un clic toma el color en vivo. Se abre en la última pestaña usada y sirve también en los campos de color de los modificadores.
 - **Semitono: los puntos ya no se deforman** cuando se redimensiona el objeto (antes salían como elipses): se calculan en el espacio de la página y mantienen su radio y separación; al estirar el objeto cambia la cantidad de puntos, no su forma.
+- **Un solo selector de color**: el color de los modificadores (Sombra, Resplandor…) y el color del lienzo en las propiedades del Espacio usaban el selector nativo del navegador; ahora abren el mismo selector de Victoria (nuevo componente `ColorField`), por encima de los diálogos, con cambios en vivo y «Agregar a Muestras».
+- **Selector de color: botón «Agregar a Muestras»** que añade el color que se edita a las muestras del documento sin cerrar el selector. Cancelar deshace el color pero conserva las muestras añadidas.
 - **Contornear trazo** en trazados compuestos con subtrazados abiertos y cerrados que se cruzan (por ejemplo una malla «low-poly»): ya no quedan caras rellenas de negro ni trozos de banda que faltan. Cada contorno se resuelve por separado y luego se unen todas las regiones; probado con la geometría real del documento (240 de 240 puntos sobre las líneas rellenos y ninguna cara rellena).
 - **Pluma: el nodo existente se resalta** al pasar por encima (de cualquier objeto visible, esté seleccionado o no); un clic coloca un ancla nueva justo encima sin seleccionar ni tocar el objeto. Con el nodo resaltado ya no aparecen las guías de alineación.
 - **EPS de Illustrator: la mesa de trabajo conserva su tamaño y la ilustración su posición.** Se leen los datos nativos que Illustrator guarda dentro del EPS (Zstandard; nuevo decodificador `core/io/zstd.ts`, sin dependencias). Antes la mesa tomaba el rectángulo de la ilustración.
