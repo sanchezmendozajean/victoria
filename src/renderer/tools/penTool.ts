@@ -24,7 +24,7 @@ import { constrainTo45 } from './boxGeometry';
 import { createConvertTool } from './anchorTools';
 import { penCursor, type PenBadge } from './cursors';
 import { createDirectSelectionTool } from './directSelectionTool';
-import { anchorAt, editableFrame, endpointAt, pickRadius, segmentAt, selectedFrames, toLocalPoint, toWorldPoint } from './pathHits';
+import { anchorAt, editableFrame, endpointAt, framesNear, pickRadius, segmentAt, selectedFrames, toLocalPoint, toWorldPoint } from './pathHits';
 import { getPreferences } from '../prefs/preferences';
 import { dragged, snapTo, withLook } from './shared';
 import type { Tool, ToolHost } from './types';
@@ -54,6 +54,8 @@ export function createPenTool(): Tool {
   let hover: Vec2 | null = null;
   let badge: PenBadge = 'new';
   let overAnchor = false;
+  /** World position of an existing anchor (of any visible object) under the cursor: highlighted, and where a click lands. */
+  let hoverAnchor: Vec2 | null = null;
   let forwarded: Tool | null = null;
   let spaceDown = false;
   const direct = createDirectSelectionTool();
@@ -61,6 +63,18 @@ export function createPenTool(): Tool {
 
   /** The hover showed snap guides that must be cleared once the cursor is over something else. */
   let snapShown = false;
+
+  /** The anchor of any visible, unlocked path within pick distance of `p`, in world coordinates. */
+  function anchorUnder(host: ToolHost, p: Vec2): Vec2 | null {
+    const hit = anchorAt(host, framesNear(host, p), p);
+    const anchor = hit?.frame.path.anchors[hit.index];
+    return hit && anchor ? toWorldPoint(hit.frame.world, anchor.p) : null;
+  }
+
+  /** Where a click lands: exactly on an existing anchor when the cursor is over one, else on the snapped point. */
+  function landing(host: ToolHost, doc: Vec2): Vec2 {
+    return anchorUnder(host, doc) ?? snapTo(host, doc);
+  }
 
   function frame(host: ToolHost): PathFrame | null {
     if (!drawing || !host.space) return null;
@@ -93,7 +107,7 @@ export function createPenTool(): Tool {
     const { session, space } = host;
     const layerId = host.activeLayerId;
     if (!session || !space || !layerId) return;
-    const p = snapTo(host, doc);
+    const p = landing(host, doc);
     const key = host.gestureKey();
     const node = withLook(createPath(session.ids, [cornerAnchor(p)], false), host);
     session.run(addNode(space.id, layerId, node, undefined, `path.edit:${key}`), selectOnly(space.id, [node.id]));
@@ -106,7 +120,7 @@ export function createPenTool(): Tool {
     if (!session || !space) return;
     const anchors = f.path.anchors;
     const prev = anchors[anchors.length - 1];
-    let p = snapTo(host, doc);
+    let p = landing(host, doc);
     if (shift && prev) {
       const from = toWorldPoint(f.world, prev.p);
       const d = constrainTo45({ x: doc.x - from.x, y: doc.y - from.y });
@@ -203,6 +217,7 @@ export function createPenTool(): Tool {
     onPointerDown(event, host) {
       const { session, space } = host;
       if (event.button !== 0 || !session || !space) return;
+      hoverAnchor = null;
 
       // Ctrl: Direct Selection for this click (a click on empty space also ends the path).
       if (event.ctrlKey || event.metaKey) {
@@ -285,6 +300,9 @@ export function createPenTool(): Tool {
       if (!g) {
         const ctrl = event.ctrlKey || event.metaKey;
         badge = computeBadge(host, event.doc, ctrl);
+        // An existing anchor under the pen is highlighted: a click puts a new anchor right on it (the old one is not selected).
+        hoverAnchor = ctrl ? null : anchorUnder(host, event.doc);
+        if (hoverAnchor) overAnchor = true;
         // Smart guides while hovering: they show where a click would land, for the first node and the next ones.
         if (!ctrl && !overAnchor && (badge === 'new' || (drawing && badge === 'none'))) {
           hover = snapTo(host, event.doc);
@@ -293,6 +311,7 @@ export function createPenTool(): Tool {
           host.setSnapLines(null);
           snapShown = false;
         }
+        if (hoverAnchor) hover = hoverAnchor;
         host.invalidateOverlay();
         return;
       }
@@ -374,6 +393,7 @@ export function createPenTool(): Tool {
 
     onLeave(host) {
       hover = null;
+      hoverAnchor = null;
       if (snapShown) {
         host.setSnapLines(null);
         snapShown = false;
@@ -397,9 +417,23 @@ export function createPenTool(): Tool {
         const w = toWorldPoint(f?.world ?? [1, 0, 0, 1, 0, 0], p);
         return { x: w.x * view.zoom + view.panX, y: w.y * view.zoom + view.panY };
       };
+      /** The anchor under the pen, enlarged and filled so it reads as "this node" (a click will land on it). */
+      const drawHoverAnchor = () => {
+        if (!hoverAnchor || gesture) return;
+        const x = hoverAnchor.x * view.zoom + view.panX;
+        const y = hoverAnchor.y * view.zoom + view.panY;
+        ctx.save();
+        ctx.fillStyle = theme.accent;
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 1;
+        ctx.fillRect(Math.round(x) - 4.5, Math.round(y) - 4.5, 9, 9);
+        ctx.strokeRect(Math.round(x) - 4.5, Math.round(y) - 4.5, 9, 9);
+        ctx.restore();
+      };
       if (!f) {
         // Between paths, show the anchors of the selection like Direct Selection does.
         direct.drawOverlay?.(ctx, host, theme);
+        drawHoverAnchor();
         return;
       }
       const anchors = f.path.anchors;
@@ -450,6 +484,7 @@ export function createPenTool(): Tool {
         ctx.stroke();
       }
       ctx.restore();
+      drawHoverAnchor();
     },
   };
 }

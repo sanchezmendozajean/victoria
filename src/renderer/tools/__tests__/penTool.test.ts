@@ -29,6 +29,61 @@ describe('Pen · smart guides before the first anchor', () => {
   });
 });
 
+describe('Pen · existing anchors under the pen', () => {
+  const overlayCtx = () => {
+    const calls: Array<[string, ...number[]]> = [];
+    const ctx = new Proxy({} as Record<string, unknown>, {
+      get: (target, name: string) => (name in target ? target[name] : (...args: number[]) => void calls.push([name, ...args])),
+      set: (target, name: string, value) => {
+        target[name] = value;
+        return true;
+      },
+    }) as unknown as CanvasRenderingContext2D;
+    return { ctx, calls };
+  };
+  const theme = { accent: '#0a84ff', smartGuide: '#f0f' } as never;
+
+  it('highlights the anchor of an unselected object when the pen passes over it', () => {
+    const t = createTestHost({ options: { smartGuides: true } });
+    const tool = createPenTool();
+    t.rect(0, 0); // 100 × 100: corner anchors at (0,0) (100,0) (100,100) (0,100)
+    t.session.select({ spaceId: t.spaceId(), ids: [] });
+    tool.onPointerMove(ev(102, 1), t.host);
+    const { ctx, calls } = overlayCtx();
+    tool.drawOverlay?.(ctx, t.host, theme);
+    expect(calls.some(([name, x, y, w]) => name === 'fillRect' && Math.abs((x as number) + 4.5 - 100) < 1 && Math.abs((y as number) + 4.5) < 1 && w === 9)).toBe(true);
+    // Away from any anchor nothing is highlighted.
+    tool.onPointerMove(ev(300, 300), t.host);
+    const away = overlayCtx();
+    tool.drawOverlay?.(away.ctx, t.host, theme);
+    expect(away.calls.some(([name, , , w]) => name === 'fillRect' && w === 9)).toBe(false);
+  });
+
+  it('a click there puts a new anchor exactly on it, without selecting or changing the existing object', () => {
+    const t = createTestHost({ options: { smartGuides: true } });
+    const tool = createPenTool();
+    const r = t.rect(0, 0);
+    t.session.select({ spaceId: t.spaceId(), ids: [] });
+    tool.onPointerMove(ev(102, 1), t.host);
+    click(tool, t, 102, 1);
+    const created = paths(t);
+    expect(created).toHaveLength(1);
+    expect(created[0]!.anchors[0]!.p).toEqual({ x: 100, y: 0 });
+    expect(selectedIds(t)).toEqual([created[0]!.id]);
+    expect(t.space().layers[0]!.children.some((c) => c.id === r.id && c.type !== 'path')).toBe(true); // the rectangle is still live
+  });
+
+  it('while drawing, the next anchor lands on an existing one and the guides stay out of the way', () => {
+    const t = createTestHost({ options: { smartGuides: true } });
+    const tool = createPenTool();
+    t.rect(0, 0);
+    click(tool, t, 200, 200);
+    tool.onPointerMove(ev(101, 99), t.host);
+    click(tool, t, 101, 99);
+    expect(paths(t)[0]!.anchors.map((a) => a.p)).toEqual([{ x: 200, y: 200 }, { x: 100, y: 100 }]);
+  });
+});
+
 describe('Pen · placing anchors (specs/03 · Pluma 1–2)', () => {
   it('1 · a click places a corner anchor without handles; the next click makes a straight segment', () => {
     const { t, tool } = setup();

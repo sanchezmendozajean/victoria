@@ -1,6 +1,7 @@
 # Changelog
 
 ## Sin publicar — Degradado de puntos y EPS con degradados
+- **Pluma: el nodo existente se resalta** al pasar por encima (de cualquier objeto visible, esté seleccionado o no); un clic coloca un ancla nueva justo encima sin seleccionar ni tocar el objeto. Con el nodo resaltado ya no aparecen las guías de alineación.
 - **EPS de Illustrator: la mesa de trabajo conserva su tamaño y la ilustración su posición.** Se leen los datos nativos que Illustrator guarda dentro del EPS (Zstandard; nuevo decodificador `core/io/zstd.ts`, sin dependencias). Antes la mesa tomaba el rectángulo de la ilustración.
 - **EPS de Illustrator: se recuperan los trazados sin relleno ni trazo** (por ejemplo los contornos de plantilla de una camiseta), que el PostScript no dibuja pero los datos nativos sí guardan. Se ven en modo contorno o al seleccionarlos.
 - **Abrir EPS de Illustrator con degradados**: el lector entiende los `shfill` axiales y radiales (muestras ASCII85, `level3{…}if`) y los importa como relleno degradado; antes las cadenas ASCII85 desordenaban el resto del archivo y avisaba «operadores no admitidos». Los fuentes incrustados ya no se ejecutan. El texto sigue sin leerse (aviso «texto»).

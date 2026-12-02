@@ -100,6 +100,7 @@ Estados: `idle` → `placing` → (`draggingHandle`) → `placing` … → `done
 9. **Auto añadir/eliminar**: sobre un segmento del trazado seleccionado el cursor cambia a "+" y añade nodo; sobre un nodo cambia a "−" y lo elimina (desactivable en Preferencias).
 10. **Ctrl** mantenido = Selección directa temporal. **Alt** sobre un nodo existente = Convertir punto de ancla temporal.
 11. Cursores: pluma con "*" (nuevo trazado), "/" (continuar), "○" (cerrar), "+", "−", "^" (convertir).
+12. **Nodo existente bajo la pluma**: al pasar sobre un nodo de cualquier objeto visible y desbloqueado (seleccionado o no), el nodo se resalta (cuadrado relleno más grande). Un clic coloca un ancla nueva exactamente encima: no selecciona ni modifica el objeto existente. Mientras el nodo está resaltado no se muestran las guías de alineación. Las acciones de arriba tienen prioridad: cerrar, continuar un extremo, y auto añadir/eliminar sobre el trazado seleccionado.
 
 ## Curvatura (Mayús+~)
 
