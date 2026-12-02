@@ -70,6 +70,26 @@ Arco, Arco inferior, Arco superior, Arcada, Abultar, Concha inferior, Concha sup
 ### Convertir en forma
 Rectángulo, Rectángulo redondeado, Elipse (tamaño absoluto o relativo). Estructural. v2.
 
+### Semitono (degradado de puntos)
+Categoría Convertir. Estructural, v1. Sustituye los contornos cerrados por una rejilla de círculos cuyo radio sigue una rampa; es el «degradado de bolitas». Tiene **parámetros de dibujado propios** (no lee el `Paint` del relleno): para que el color acompañe, se pinta el relleno con el mismo degradado.
+
+| Parámetro | Valores | Defecto |
+|---|---|---|
+| Rejilla | tresbolillo (filas desplazadas medio paso, distancia entre vecinos = separación) / cuadrada | tresbolillo |
+| Separación | pt, ≥ 0,5 | 12 |
+| Ángulo de la rejilla | −180…180° | 0 |
+| Degradado | lineal (a lo largo del ángulo; 0° = izquierda→derecha, 90° = arriba→abajo) / radial (desde el centro de la caja) | lineal |
+| Ángulo | −180…180° (solo lineal) | 90 |
+| Inicio / Fin | 0–100 % de la rampa entre los que el radio pasa del inicial al final | 0 / 100 |
+| Radio al inicio / al final | pt; invertirlos invierte el sentido | 0,5 / 5 |
+| Puntos en el borde | centro dentro del contorno / punto entero dentro | centro dentro |
+
+- La rampa se mide sobre la caja de la geometría que recibe el modificador; la rejilla gira alrededor de su centro.
+- Se descartan los puntos con radio < 0,05 pt y los contornos abiertos se ignoran (no producen puntos). La regla de relleno del objeto decide qué es «dentro» (los huecos quedan sin puntos).
+- Los puntos se orientan igual y se pintan con regla `nonzero`: si el radio supera media separación, se funden.
+- **Tope de 20 000 puntos**: si la rejilla lo supera, la separación crece lo justo para respetarlo (determinista).
+- Aplicar modificadores deja los puntos como trazados reales (círculos de 4 nodos).
+
 ### Estilizar (apariencia)
 | Modificador | Parámetros | Estructural | v |
 |---|---|---|---|

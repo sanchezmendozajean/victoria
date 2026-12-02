@@ -1,5 +1,8 @@
 # Changelog
 
+## Sin publicar — Degradado de puntos
+- **Modificador › Convertir en forma › Semitono (degradado de puntos)**: convierte el relleno en una rejilla de puntos cuyo tamaño crece a lo largo de una rampa (lineal con ángulo, o radial desde el centro). Parámetros propios: rejilla (tresbolillo o cuadrada), separación, ángulo de la rejilla, ángulo/perfil de la rampa, inicio y fin (%), radio al inicio y al final, y si el punto debe caer entero dentro del contorno. Para que el color siga al degradado, pinta el relleno con el mismo degradado. Tope de 20 000 puntos (la separación crece si se supera). Nuevo ícono `halftone`.
+
 ## 0.2.3 — Transparencia de degradados en PDF
 - **Exportar a PDF** conserva ahora la transparencia de los degradados (rellenos y trazos, lineales y radiales) mediante máscaras suaves; antes el degradado salía sólido. Se quita el aviso correspondiente.
 - Diálogo «Exportar como…»: la opción «Todas las mesas en un solo PDF» solo aparece cuando el alcance incluye varias mesas, y las casillas llevan más separación.

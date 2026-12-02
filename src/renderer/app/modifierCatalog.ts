@@ -322,6 +322,13 @@ export const MODIFIER_MENU: readonly ModifierMenuCategory[] = [
         icon: 'convert-ellipse',
         kind: 'structural',
         v2: true
+      },
+      {
+        id: 'halftone',
+        label: 'modifier.halftone',
+        icon: 'halftone',
+        kind: 'structural',
+        v2: false
       }
     ]
   },

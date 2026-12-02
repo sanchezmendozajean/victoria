@@ -1,5 +1,6 @@
 import type { ShapeOp } from '../geometry/booleans';
 import { puckerBloat, roughen, roundCorners, transformModifier, zigzag } from './distort';
+import { halftone } from './halftone';
 import { offsetPath, outlineStroke } from './offset';
 import { blur, dropShadow, outerGlow } from './stylize';
 import type { ModifierDef, Params } from './types';
@@ -38,6 +39,7 @@ const DEFS: readonly ModifierDef[] = [
   dropShadow,
   outerGlow,
   blur,
+  halftone,
 ];
 
 const byId = new Map(DEFS.map((d) => [d.id, d]));

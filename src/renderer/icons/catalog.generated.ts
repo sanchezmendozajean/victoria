@@ -212,6 +212,7 @@ export const ICONS = {
   "convert-rect": "<circle cx=\"12\" cy=\"12\" r=\"9\" stroke-dasharray=\"2 2.5\"/><rect x=\"6\" y=\"6\" width=\"12\" height=\"12\" rx=\"0\" />",
   "convert-rounded": "<rect x=\"3\" y=\"3\" width=\"18\" height=\"18\" rx=\"0\" stroke-dasharray=\"2 2.5\"/><rect x=\"6\" y=\"6\" width=\"12\" height=\"12\" rx=\"4\" />",
   "convert-ellipse": "<rect x=\"3\" y=\"3\" width=\"18\" height=\"18\" rx=\"0\" stroke-dasharray=\"2 2.5\"/><ellipse cx=\"12\" cy=\"12\" rx=\"7\" ry=\"6\"/>",
+  "halftone": "<circle cx=\"6\" cy=\"6\" r=\"1\" /><circle cx=\"12\" cy=\"6\" r=\"1.5\" /><circle cx=\"18\" cy=\"6\" r=\"2\" /><circle cx=\"9\" cy=\"12\" r=\"1.5\" /><circle cx=\"15\" cy=\"12\" r=\"2\" /><circle cx=\"6\" cy=\"18\" r=\"2\" /><circle cx=\"12\" cy=\"18\" r=\"2.5\" /><circle cx=\"18\" cy=\"18\" r=\"3\" />",
   // Capas
   "layers": "<path d=\"M12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83z\"/><path d=\"M2 12a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 12\"/><path d=\"M2 17a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 17\"/>",
   "layer-new": "<path d=\"M11.17 2.18a2 2 0 0 1 1.66 0l8.57 3.9a1 1 0 0 1 0 1.83l-8.57 3.91a2 2 0 0 1-1.66 0L2.6 7.91a1 1 0 0 1 0-1.83z\"/><path d=\"M2 12a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.32.1\"/><path d=\"M19 15v6\"/><path d=\"M16 18h6\"/>",

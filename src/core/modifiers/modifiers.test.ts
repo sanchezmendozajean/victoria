@@ -174,3 +174,76 @@ describe('subdivide', () => {
     expect(new Set(pts).size).toBe(pts.length);
   });
 });
+
+describe('halftone', () => {
+  const radiusOf = (a: { p: { x: number }; in: unknown }[], cx: number) => Math.abs(a[0]!.p.x - cx);
+  const dots = (params: Params = {}, input: Geometry = square) => run('halftone', params, input).geometry!.subpaths;
+  const center = (s: { anchors: { p: { x: number; y: number } }[] }) => ({ x: (s.anchors[0]!.p.x + s.anchors[2]!.p.x) / 2, y: (s.anchors[0]!.p.y + s.anchors[2]!.p.y) / 2 });
+  const radius = (s: { anchors: { p: { x: number; y: number } }[] }) => Math.abs(s.anchors[0]!.p.x - s.anchors[2]!.p.x) / 2;
+
+  it('is a structural modifier that outputs closed circles', () => {
+    expect(getModifier('halftone')!.affectsGeometry).toBe(true);
+    const out = dots();
+    expect(out.length).toBeGreaterThan(20);
+    expect(out.every((s) => s.closed && s.anchors.length === 4)).toBe(true);
+    expect(radiusOf(out[0]!.anchors, center(out[0]!).x)).toBeCloseTo(radius(out[0]!), 6);
+  });
+
+  it('grows the dots along the gradient direction (top to bottom by default)', () => {
+    const out = dots({ spacing: 10, radiusStart: 1, radiusEnd: 4 });
+    const top = out.filter((s) => center(s).y < 20);
+    const bottom = out.filter((s) => center(s).y > 80);
+    const mean = (xs: typeof out) => xs.reduce((a, s) => a + radius(s), 0) / xs.length;
+    expect(mean(bottom)).toBeGreaterThan(mean(top) * 2);
+  });
+
+  it('reversing the radii reverses the ramp', () => {
+    const out = dots({ spacing: 10, radiusStart: 4, radiusEnd: 1 });
+    const top = out.filter((s) => center(s).y < 20);
+    const bottom = out.filter((s) => center(s).y > 80);
+    expect(radius(top[0]!)).toBeGreaterThan(radius(bottom[0]!));
+  });
+
+  it('radial profile makes dots grow away from the centre', () => {
+    const out = dots({ profile: 'radial', spacing: 10, radiusStart: 0.5, radiusEnd: 4 });
+    const d = (s: (typeof out)[number]) => Math.hypot(center(s).x - 50, center(s).y - 50);
+    const near = out.filter((s) => d(s) < 15);
+    const far = out.filter((s) => d(s) > 55);
+    expect(radius(far[0]!)).toBeGreaterThan(radius(near[0]!));
+  });
+
+  it('skips dots whose centre is outside the shape and, in inside mode, those that cross the edge', () => {
+    const c = dots({ spacing: 10 }, circle);
+    expect(c.every((s) => Math.hypot(center(s).x - 50, center(s).y - 50) <= 50)).toBe(true);
+    const strict = dots({ spacing: 10, edge: 'inside', radiusEnd: 5 }, circle);
+    expect(strict.every((s) => Math.hypot(center(s).x - 50, center(s).y - 50) + radius(s) <= 50.5)).toBe(true);
+    expect(strict.length).toBeLessThan(c.length);
+  });
+
+  it('staggered rows are offset by half a spacing; square rows are not', () => {
+    const xs = (grid: string) => {
+      const rows = new Map<number, number[]>();
+      for (const s of dots({ grid, spacing: 10, radiusStart: 1, radiusEnd: 1 })) {
+        const { x, y } = center(s);
+        const k = Math.round(y * 100) / 100;
+        rows.set(k, [...(rows.get(k) ?? []), x]);
+      }
+      return [...rows.entries()].sort((a, b) => a[0] - b[0]).map(([, v]) => Math.min(...v));
+    };
+    const stag = xs('staggered');
+    expect(Math.abs(stag[0]! - stag[1]!) % 10).toBeCloseTo(5, 5);
+    const sq = xs('square');
+    expect(Math.abs(sq[0]! - sq[1]!) % 10).toBeCloseTo(0, 5);
+  });
+
+  it('caps the number of dots and is deterministic', () => {
+    const big = dots({ spacing: 0.5 });
+    expect(big.length).toBeLessThanOrEqual(20000 * 1.1);
+    expect(describe_({ fillRule: 'nonzero', subpaths: dots() })).toBe(describe_({ fillRule: 'nonzero', subpaths: dots() }));
+  });
+
+  it('returns nothing for open contours and drops invisible dots', () => {
+    expect(dots({}, line)).toHaveLength(0);
+    expect(dots({ radiusStart: 0, radiusEnd: 0 })).toHaveLength(0);
+  });
+});

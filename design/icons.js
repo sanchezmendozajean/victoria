@@ -256,6 +256,7 @@
       ['convert-rect', 'custom', C(12, 12, 9, D) + R(6, 6, 12, 12)],
       ['convert-rounded', 'custom', R(3, 3, 18, 18, 0, D) + R(6, 6, 12, 12, 4)],
       ['convert-ellipse', 'custom', R(3, 3, 18, 18, 0, D) + `<ellipse cx="12" cy="12" rx="7" ry="6"/>`],
+      ['halftone', 'custom', C(6, 6, 1) + C(12, 6, 1.5) + C(18, 6, 2) + C(9, 12, 1.5) + C(15, 12, 2) + C(6, 18, 2) + C(12, 18, 2.5) + C(18, 18, 3)],
     ]],
     ['Capas', [
       ['layers', 'lucide layers', LAYERS],
