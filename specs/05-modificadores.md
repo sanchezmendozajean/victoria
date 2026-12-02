@@ -87,6 +87,7 @@ Categoría Convertir. Estructural, v1. Sustituye los contornos cerrados por una 
 - La rampa se mide sobre la caja de la geometría que recibe el modificador; la rejilla gira alrededor de su centro.
 - Se descartan los puntos con radio < 0,05 pt y los contornos abiertos se ignoran (no producen puntos). La regla de relleno del objeto decide qué es «dentro» (los huecos quedan sin puntos).
 - Los puntos se orientan igual y se pintan con regla `nonzero`: si el radio supera media separación, se funden.
+- **No se deforma con la transformación del objeto**: los puntos se calculan en el espacio al que lleva la transformación propia del objeto (escala, inclinación, giro) y se devuelven a su espacio local, así que en la página son siempre círculos del radio y la separación indicados, aunque el objeto se redimensione sin proporción; al estirarlo cambia el número de puntos, no su forma. Los ángulos y la rampa también se miden sobre la página. (El `ModifierContext` lleva `transform`.) **Limitación**: solo cuenta la transformación del propio objeto, no la de los grupos que lo contienen.
 - **Tope de 20 000 puntos**: si la rejilla lo supera, la separación crece lo justo para respetarlo (determinista).
 - Aplicar modificadores deja los puntos como trazados reales (círculos de 4 nodos).
 

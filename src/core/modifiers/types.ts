@@ -1,5 +1,5 @@
 import type { SubPath } from '../geometry/path';
-import type { Color } from '../model/types';
+import type { Color, Matrix } from '../model/types';
 import type { Rect } from '../geometry/rect';
 import type { ShapeOp } from '../geometry/booleans';
 
@@ -35,6 +35,11 @@ export interface ModifierContext {
   /** Bounds of the geometry being modified. */
   bounds: Rect | null;
   /** The first visible stroke of the object (Outline Stroke, Offset need its width). */
+  /**
+   * The object's own transform (its local space → its parent's). Modifiers that draw shapes that must keep their form however the
+   * object is scaled or skewed (the dots of Halftone) work in the space the transform leads to and map their result back.
+   */
+  transform?: Matrix;
   stroke: { width: number; cap: 'butt' | 'round' | 'square'; join: 'miter' | 'round' | 'bevel'; miterLimit: number } | null;
 }
 

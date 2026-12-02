@@ -296,3 +296,43 @@ describe('outline stroke of open paths that enclose a face', () => {
   });
 });
 
+describe('halftone keeps its dots round under the object transform', () => {
+  const dotsOf = (transform: Matrix, params: Params = {}) => {
+    const out = getModifier('halftone')!.apply(square, { ...defaultParams('halftone'), spacing: 10, radiusStart: 3, radiusEnd: 3, ...params }, { bounds: { minX: 0, minY: 0, maxX: 100, maxY: 100 }, stroke: null, transform });
+    return out.geometry!.subpaths;
+  };
+  /** Size of a dot as it ends up on the page: the object's transform applied to its anchors. */
+  const onPage = (s: { anchors: Array<{ p: { x: number; y: number } }> }, m: Matrix) => {
+    const pts = s.anchors.map((a) => ({ x: m[0] * a.p.x + m[2] * a.p.y + m[4], y: m[1] * a.p.x + m[3] * a.p.y + m[5] }));
+    return { w: Math.hypot(pts[0]!.x - pts[2]!.x, pts[0]!.y - pts[2]!.y), h: Math.hypot(pts[1]!.x - pts[3]!.x, pts[1]!.y - pts[3]!.y) };
+  };
+
+  it('a stretched object still shows circles of the chosen size, spaced evenly on the page', () => {
+    const m: Matrix = [3, 0, 0, 0.5, 20, 7];
+    // The geometry the evaluator sees is the object's own, already stretched on the page by 3 × 0.5.
+    const stretched: Geometry = { fillRule: 'nonzero', subpaths: [{ closed: true, anchors: [corner(0, 0), corner(100, 0), corner(100, 100), corner(0, 100)] }] };
+    const out = getModifier('halftone')!.apply(stretched, { ...defaultParams('halftone'), spacing: 10, radiusStart: 3, radiusEnd: 3 }, { bounds: null, stroke: null, transform: m }).geometry!;
+    expect(out.subpaths.length).toBeGreaterThan(10);
+    for (const s of out.subpaths.slice(0, 20)) {
+      const { w, h } = onPage(s, m);
+      expect(w).toBeCloseTo(6, 3); // diameter 2 × 3 pt
+      expect(h).toBeCloseTo(6, 3);
+    }
+  });
+
+  it('with no transform (or the identity) nothing changes', () => {
+    const a = dotsOf([1, 0, 0, 1, 0, 0]);
+    const b = getModifier('halftone')!.apply(square, { ...defaultParams('halftone'), spacing: 10, radiusStart: 3, radiusEnd: 3 }, { bounds: { minX: 0, minY: 0, maxX: 100, maxY: 100 }, stroke: null }).geometry!.subpaths;
+    expect(a).toEqual(b);
+  });
+
+  it('a rotated and skewed object keeps round dots too, and a singular transform falls back to the plain dots', () => {
+    const m: Matrix = [2, 1, -0.5, 1.5, 0, 0];
+    for (const s of dotsOf(m).slice(0, 10)) {
+      const { w, h } = onPage(s, m);
+      expect(w).toBeCloseTo(6, 3);
+      expect(h).toBeCloseTo(6, 3);
+    }
+    expect(dotsOf([0, 0, 0, 0, 0, 0]).length).toBeGreaterThan(10);
+  });
+});

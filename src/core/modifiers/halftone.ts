@@ -1,8 +1,9 @@
 import { distanceToOutline, pointInFill } from '../geometry/hit';
 import { flattenSubPath } from '../geometry/path';
-import type { Anchor, Vec2 } from '../model/types';
+import { applyToPoint, IDENTITY, invert } from '../model/matrix';
+import type { Anchor, Matrix, Vec2 } from '../model/types';
 import type { Geometry, ModifierDef, Params } from './types';
-import { boundsOfGeometry, num } from './util';
+import { boundsOfGeometry, mapGeometry, num } from './util';
 
 // Halftone: replaces a shape with a grid of dots whose size follows a ramp (the "dot gradient").
 // The ramp has its own parameters; paint the dots with the same gradient to get a matching colour.
@@ -25,7 +26,21 @@ const circleAnchors = (c: Vec2, r: number): Anchor[] => {
 
 const clamp01 = (v: number): number => Math.max(0, Math.min(1, v));
 
-export function halftoneGeometry(input: Geometry, params: Params, boundsHint: { minX: number; minY: number; maxX: number; maxY: number } | null): Geometry {
+type Box = { minX: number; minY: number; maxX: number; maxY: number };
+const isIdentity = (m: Matrix) => m.every((v, i) => Math.abs(v - (IDENTITY[i] as number)) < 1e-12);
+
+/**
+ * The dots, made in the space the object's transform leads to (so they are round and evenly spaced there, whatever the scale or
+ * skew of the object) and mapped back to the object's own space, where the transform will turn them into circles again.
+ */
+export function halftoneGeometry(input: Geometry, params: Params, boundsHint: Box | null, transform?: Matrix): Geometry {
+  const inverse = transform && !isIdentity(transform) ? invert(transform) : null;
+  if (!transform || !inverse) return dotsOf(input, params, boundsHint);
+  const visual = mapGeometry(input, (p) => applyToPoint(transform, p));
+  return mapGeometry(dotsOf(visual, params, boundsOfGeometry(visual)), (p) => applyToPoint(inverse, p));
+}
+
+function dotsOf(input: Geometry, params: Params, boundsHint: Box | null): Geometry {
   const bounds = boundsHint ?? boundsOfGeometry(input);
   const closed = input.subpaths.filter((s) => s.closed && s.anchors.length > 1);
   if (!bounds || closed.length === 0) return { fillRule: 'nonzero', subpaths: [] };
@@ -106,5 +121,5 @@ export const halftone: ModifierDef = {
     { type: 'number', key: 'radiusEnd', unit: 'length', min: 0, step: 0.5, decimals: 2 },
     { type: 'select', key: 'edge', options: ['center', 'inside'] },
   ],
-  apply: (input, params, ctx) => ({ geometry: halftoneGeometry(input, params, ctx.bounds) }),
+  apply: (input, params, ctx) => ({ geometry: halftoneGeometry(input, params, ctx.bounds, ctx.transform) }),
 };

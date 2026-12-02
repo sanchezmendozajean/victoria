@@ -87,14 +87,14 @@ interface Run {
 }
 
 /** Runs a list of modifiers over a geometry, in order (live pathfinders were already consumed by the caller). */
-function run(start: Geometry, mods: readonly ModifierInstance[], stroke: StrokeContext): Run {
+function run(start: Geometry, mods: readonly ModifierInstance[], stroke: StrokeContext, transform: Matrix): Run {
   let geometry = start;
   let strokeOutline: Geometry | null = null;
   const effects: AppearanceEffect[] = [];
   for (const mod of mods) {
     const def = getModifier(mod.modifierId);
     if (!def || def.groupOp) continue;
-    const out = def.apply(geometry, paramsOf(mod), { bounds: geometryBounds(geometry as NodeGeometry), stroke });
+    const out = def.apply(geometry, paramsOf(mod), { bounds: geometryBounds(geometry as NodeGeometry), stroke, transform });
     if (out.geometry) geometry = out.geometry;
     if (out.strokeOutline) strokeOutline = out.strokeOutline;
     if (out.effect) effects.push(out.effect);
@@ -140,14 +140,14 @@ function compute(node: Node): Evaluated | null {
   }
   if (!base) return null;
 
-  const whole = run(base, mods, firstStroke(node));
+  const whole = run(base, mods, firstStroke(node), node.transform);
   const items = new Map<number, ItemEvaluated>();
   for (const i of itemIndexes) {
     const item = node.appearance.items[i] as Extract<(typeof node.appearance.items)[number], { kind: 'fill' | 'stroke' }>;
     const stroke = item.kind === 'stroke' ? strokeContext(item.stroke) : firstStroke(node);
     // The modifiers of an item run first; those of the whole object then act on the result.
-    const own = run(base, itemModifiers(item), stroke);
-    const final = run(own.geometry, mods, stroke);
+    const own = run(base, itemModifiers(item), stroke, node.transform);
+    const final = run(own.geometry, mods, stroke, node.transform);
     items.set(i, { geometry: final.geometry, shape: asShape(final.geometry), strokeOutline: own.strokeOutline ?? final.strokeOutline, effects: own.effects });
   }
   const subpaths = [...whole.geometry.subpaths, ...[...items.values()].flatMap((it) => it.geometry.subpaths)];

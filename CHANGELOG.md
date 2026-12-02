@@ -1,6 +1,7 @@
 # Changelog
 
 ## Sin publicar — Degradado de puntos y EPS con degradados
+- **Semitono: los puntos ya no se deforman** cuando se redimensiona el objeto (antes salían como elipses): se calculan en el espacio de la página y mantienen su radio y separación; al estirar el objeto cambia la cantidad de puntos, no su forma.
 - **Contornear trazo** en trazados compuestos con subtrazados abiertos y cerrados que se cruzan (por ejemplo una malla «low-poly»): ya no quedan caras rellenas de negro ni trozos de banda que faltan. Cada contorno se resuelve por separado y luego se unen todas las regiones; probado con la geometría real del documento (240 de 240 puntos sobre las líneas rellenos y ninguna cara rellena).
 - **Pluma: el nodo existente se resalta** al pasar por encima (de cualquier objeto visible, esté seleccionado o no); un clic coloca un ancla nueva justo encima sin seleccionar ni tocar el objeto. Con el nodo resaltado ya no aparecen las guías de alineación.
 - **EPS de Illustrator: la mesa de trabajo conserva su tamaño y la ilustración su posición.** Se leen los datos nativos que Illustrator guarda dentro del EPS (Zstandard; nuevo decodificador `core/io/zstd.ts`, sin dependencias). Antes la mesa tomaba el rectángulo de la ilustración.
