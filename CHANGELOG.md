@@ -1,5 +1,8 @@
 # Changelog
 
+## Sin publicar — Sombras y desenfoques en PDF
+- **Exportar a PDF** conserva ahora las sombras, resplandores y desenfoques: se convierten en imágenes transparentes (resolución elegible en el diálogo, 150 ppp por defecto; mismo filtro que el SVG) colocadas en su sitio, y el objeto sigue encima como vector. Antes se omitían con un aviso. `writePdf` recibe un `rasterizeEffect` opcional del anfitrión; sin él, se mantiene el aviso.
+
 ## 0.3.1 — Mesas de trabajo: arrastrar al final
 - **Panel Mesas de trabajo**: se quitan los botones de subir y bajar; el orden se cambia arrastrando las filas, y ahora también se puede soltar en el espacio vacío bajo la lista para mandar la mesa al final. La fila que se arrastra se atenúa.
 

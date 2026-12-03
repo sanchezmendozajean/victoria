@@ -76,6 +76,7 @@ function ExportForm({ mode }: { mode: 'as' | 'screens' }) {
     jpgQuality: memory.jpgQuality,
     minifySvg: memory.minifySvg,
     pdfSinglePdf: mode === 'as' ? memory.pdfSinglePdf : false,
+    pdfEffectPpi: memory.pdfEffectPpi,
   });
   const [busy, setBusy] = useState<string | null>(null);
   const patch = (p: Partial<ExportOptions>) => setOptions((o) => ({ ...o, ...p }));
@@ -95,7 +96,7 @@ function ExportForm({ mode }: { mode: 'as' | 'screens' }) {
 
   const run = async () => {
     if (busy) return;
-    const common = { background: options.background, includeBleed: options.includeBleed, jpgQuality: options.jpgQuality, minifySvg: options.minifySvg };
+    const common = { background: options.background, includeBleed: options.includeBleed, jpgQuality: options.jpgQuality, minifySvg: options.minifySvg, pdfEffectPpi: options.pdfEffectPpi };
     usePreferences.getState().set({ exportMemory: { ...memory, ...common, ...(mode === 'as' ? { format, scope, ppi, pdfSinglePdf: options.pdfSinglePdf } : { rows, openWhenDone }) } });
     setBusy(t('export.running', { done: 0, total: 0 }));
     const finished = await runJob(
@@ -196,6 +197,7 @@ function ExportForm({ mode }: { mode: 'as' | 'screens' }) {
             {format === 'png' && backgroundRow}
             {format === 'jpg' && <NumberRow label={t('export.jpgQuality')} value={options.jpgQuality} onCommit={(v) => patch({ jpgQuality: Math.min(100, Math.max(1, Math.round(v))) })} testId="export-quality" />}
             {format === 'svg' && <CheckRow checked={options.minifySvg} onChange={(minifySvg) => patch({ minifySvg })} label={t('export.minify')} testId="export-minify" />}
+            {format === 'pdf' && <NumberRow label={t('export.pdfEffectPpi')} value={options.pdfEffectPpi} onCommit={(v) => patch({ pdfEffectPpi: Math.min(600, Math.max(72, Math.round(v))) })} testId="export-pdf-effect-ppi" min={72} max={600} suffix={t('export.ppi')} />}
             {format === 'pdf' && scope !== 'active-artboard' && <CheckRow checked={options.pdfSinglePdf} onChange={(pdfSinglePdf) => patch({ pdfSinglePdf })} label={t('export.pdfSingle')} testId="export-pdf-single" />}
           </>
         ) : (
@@ -294,11 +296,11 @@ async function pickFolder(setFolder: (folder: string) => void): Promise<Destinat
   return { kind: 'folder', folder, open: true };
 }
 
-function NumberRow({ label, value, onCommit, testId }: { label: string; value: number; onCommit(value: number): void; testId: string }) {
+function NumberRow({ label, value, onCommit, testId, min = 1, max = 100, suffix = '%' }: { label: string; value: number; onCommit(value: number): void; testId: string; min?: number; max?: number; suffix?: string }) {
   return (
     <div className="vc-form__row">
       <label>{label}</label>
-      <NumberInput value={value} onCommit={onCommit} min={1} max={100} decimals={0} suffix="%" width={110} testId={testId} tooltip={label} />
+      <NumberInput value={value} onCommit={onCommit} min={min} max={max} decimals={0} suffix={suffix} width={110} testId={testId} tooltip={label} />
     </div>
   );
 }

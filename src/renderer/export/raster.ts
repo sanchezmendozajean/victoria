@@ -1,4 +1,4 @@
-import { rasterSize, walkSpaceNodes, withJpegDpi, withPngDpi, type ImageStore, type Rect, type Resources, type Space } from '../../core';
+import { rasterSize, translation, walkSpaceNodes, writeSvg, type EffectRegion, type ImageResource, type SceneOp, withJpegDpi, withPngDpi, type ImageStore, type Rect, type Resources, type Space } from '../../core';
 import { loadBitmap } from '../canvas/imageCache';
 import { renderContent } from '../canvas/contentRenderer';
 import { readCanvasTheme } from '../canvas/theme';
@@ -85,4 +85,31 @@ export async function rasterize(request: RasterRequest): Promise<Uint8Array> {
   });
   if (request.format === 'png') return withPngDpi(await canvasToBytes(canvas, 'image/png'), request.ppi);
   return withJpegDpi(await canvasToBytes(canvas, 'image/jpeg', Math.min(1, Math.max(0.01, request.quality / 100))), request.ppi);
+}
+
+/** Longest side of an effect picture, in pixels (a canvas has a hard limit). */
+const MAX_EFFECT_SIDE = 8192;
+
+/**
+ * Paints one shadow, glow or blur group as a transparent PNG for the PDF exporter: the scene writer makes the
+ * SVG (with its filter) and the browser draws it, so the picture matches the SVG export.
+ */
+export function effectPainter(images: ImageStore, formats: Record<string, ImageResource['format']>, ppi: number) {
+  return async (group: Extract<SceneOp, { kind: 'group' }>, region: EffectRegion): Promise<Uint8Array | null> => {
+    const scale = Math.min(ppi / 72, MAX_EFFECT_SIDE / Math.max(region.width, region.height, 1));
+    const width = Math.max(1, Math.ceil(region.width * scale));
+    const height = Math.max(1, Math.ceil(region.height * scale));
+    const wrapper: SceneOp = { kind: 'group', matrix: translation(-region.x, -region.y), opacity: 1, blend: 'normal', clip: null, effect: null, children: [group] };
+    const { svg } = writeSvg({ width: region.width, height: region.height, background: 'transparent', ops: [wrapper] }, images, { minify: true, imageFormats: formats });
+    const img = new Image();
+    img.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
+    await img.decode();
+    const canvas = document.createElement('canvas');
+    canvas.width = width;
+    canvas.height = height;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return null;
+    ctx.drawImage(img, 0, 0, width, height);
+    return canvasToBytes(canvas, 'image/png');
+  };
 }

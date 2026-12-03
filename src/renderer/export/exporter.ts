@@ -19,7 +19,7 @@ import {
   type RGB,
 } from '../../core';
 import type { ExportFile } from '../../shared/ipc';
-import { prepareAssets, rasterize } from './raster';
+import { effectPainter, prepareAssets, rasterize } from './raster';
 
 export type BackgroundChoice = 'transparent' | 'white' | 'artboard';
 
@@ -38,9 +38,11 @@ export interface ExportOptions {
   minifySvg: boolean;
   /** PDF: one file with a page per artboard (otherwise one file per artboard). */
   pdfSinglePdf: boolean;
+  /** Resolution (ppi) of the pictures that stand for shadows, glows and blur in a PDF. */
+  pdfEffectPpi: number;
 }
 
-export const DEFAULT_EXPORT_OPTIONS: ExportOptions = { background: 'transparent', includeBleed: false, jpgQuality: 90, minifySvg: false, pdfSinglePdf: true };
+export const DEFAULT_EXPORT_OPTIONS: ExportOptions = { background: 'transparent', includeBleed: false, jpgQuality: 90, minifySvg: false, pdfSinglePdf: true, pdfEffectPpi: 150 };
 
 export interface ExportJob {
   document: Document;
@@ -98,7 +100,7 @@ export async function generateExport(job: ExportJob): Promise<ExportReport> {
       if (targets.length === 0) continue;
       const spaces = new Map(targets.map((t) => [t.space.id, t.space]));
       for (const space of spaces.values()) await prepareAssets(space, session.images);
-      const result = await writePdf(targets.map((t) => sceneOf(t, 'pdf')), session.images, { imageFormats: formats });
+      const result = await writePdf(targets.map((t) => sceneOf(t, 'pdf')), session.images, { imageFormats: formats, rasterizeEffect: effectPainter(session.images, formats, options.pdfEffectPpi) });
       warnings.push(...result.warnings);
       finished({ name: `${safeFileName(job.documentName)}${output.suffix}.pdf`, bytes: result.bytes });
       continue;
@@ -126,7 +128,7 @@ export async function generateExport(job: ExportJob): Promise<ExportReport> {
           warnings.push(...result.warnings);
           bytes = new TextEncoder().encode(result.svg);
         } else {
-          const result = await writePdf([scene], session.images, { imageFormats: formats });
+          const result = await writePdf([scene], session.images, { imageFormats: formats, rasterizeEffect: effectPainter(session.images, formats, options.pdfEffectPpi) });
           warnings.push(...result.warnings);
           bytes = result.bytes;
         }

@@ -5,7 +5,23 @@ import type { ImageResource, Matrix, Vec2 } from '../model/types';
 import { segmentIsStraight, outsideClipPath, type Scene, type SceneOp, type ScenePaint, type ScenePath, type SceneStop } from './scene';
 import type { ExportWarning } from './svg';
 
+type GroupOp = Extract<SceneOp, { kind: 'group' }>;
+
+/** A rectangle in the space the group is written in (its parent's), in pt, Y down. */
+export interface EffectRegion {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
 export interface PdfOptions {
+  /**
+   * PDF has no blur, so shadows, glows and blurred objects are drawn as pictures. This host-provided painter
+   * returns a transparent PNG of `group` (drawn as it is) covering `region`, or null when it cannot.
+   * Without it, those effects are left out with a warning.
+   */
+  rasterizeEffect?: (group: GroupOp, region: EffectRegion) => Promise<Uint8Array | null>;
   /** Format of each image resource (PNG and JPEG embed as they are; WebP is not supported by PDF and is skipped). */
   imageFormats?: Record<string, ImageResource['format']>;
 }
@@ -56,6 +72,7 @@ interface PageState {
   images: ImageStore;
   formats: Record<string, ImageResource['format']>;
   warnings: ExportWarning[];
+  rasterizeEffect: PdfOptions['rasterizeEffect'];
   gs: Map<string, string>;
   xobjects: Map<string, string | null>;
   counter: { gs: number; pattern: number; image: number };
@@ -214,6 +231,66 @@ async function imageName(st: PageState, hash: string): Promise<string | null> {
   return name;
 }
 
+interface Box {
+  minX: number;
+  minY: number;
+  maxX: number;
+  maxY: number;
+}
+
+/** Bounds of `ops` seen through `m` (control points are a safe over-estimate of a curve). */
+function opsBounds(ops: readonly SceneOp[], m: Matrix | null): Box | null {
+  let box: Box | null = null;
+  const add = (p: Vec2, pad = 0) => {
+    const q = through(m, p);
+    box = box
+      ? { minX: Math.min(box.minX, q.x - pad), minY: Math.min(box.minY, q.y - pad), maxX: Math.max(box.maxX, q.x + pad), maxY: Math.max(box.maxY, q.y + pad) }
+      : { minX: q.x - pad, minY: q.y - pad, maxX: q.x + pad, maxY: q.y + pad };
+  };
+  for (const op of ops) {
+    if (op.kind === 'fill' || op.kind === 'stroke') {
+      // A stroke can spill past its path: width covers caps and most miters.
+      const pad = op.kind === 'stroke' ? op.width * Math.max(1, Math.min(op.miterLimit, 4)) : 0;
+      for (const c of op.path.contours) for (const seg of c.segments) for (const p of [seg.p0, seg.c1, seg.c2, seg.p3]) add(p, pad);
+    } else if (op.kind === 'image') {
+      for (const p of [{ x: 0, y: 0 }, { x: op.width, y: 0 }, { x: 0, y: op.height }, { x: op.width, y: op.height }]) add(p);
+    } else if (op.kind === 'group') {
+      const inner = opsBounds(op.children, op.matrix);
+      if (inner) {
+        add({ x: inner.minX, y: inner.minY });
+        add({ x: inner.maxX, y: inner.maxY });
+        add({ x: inner.minX, y: inner.maxY });
+        add({ x: inner.maxX, y: inner.minY });
+      }
+    }
+  }
+  return box;
+}
+
+/** Draws a shadow, glow or blur as a picture. Returns false when it could not (the caller then falls back to a warning). */
+async function drawEffect(st: PageState, op: GroupOp, effect: NonNullable<GroupOp['effect']>, carry: Carry): Promise<boolean> {
+  if (!st.rasterizeEffect) return false;
+  const box = opsBounds(op.children, op.matrix);
+  if (!box) return true; // nothing to blur or cast
+  const padX = effect.blur * 2 + Math.abs(effect.dx) + 1;
+  const padY = effect.blur * 2 + Math.abs(effect.dy) + 1;
+  const region: EffectRegion = { x: box.minX - padX, y: box.minY - padY, width: box.maxX - box.minX + padX * 2, height: box.maxY - box.minY + padY * 2 };
+  try {
+    const png = await st.rasterizeEffect(op, region);
+    if (!png) return false;
+    const image = await st.doc.embedPng(png);
+    const name = `Im${++st.counter.image}`;
+    st.page.node.setXObject(PDFName.of(name), image.ref);
+    const gs = extGState(st, carry.opacity, carry.blend);
+    st.lines.push('q');
+    if (gs) st.lines.push(`/${gs} gs`);
+    st.lines.push(`${n(region.width)} 0 0 ${n(-region.height)} ${n(region.x)} ${n(region.y + region.height)} cm`, `/${name} Do`, 'Q');
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 async function writeOp(st: PageState, op: SceneOp, carry: Carry): Promise<void> {
   switch (op.kind) {
     case 'fill': {
@@ -251,7 +328,9 @@ async function writeOp(st: PageState, op: SceneOp, carry: Carry): Promise<void> 
     }
     case 'group': {
       if (op.effect) {
-        // PDF has no blur: a shadow or glow is left out (the object itself is still drawn); a blurred object is drawn sharp.
+        // PDF has no blur: the host paints the effect as a picture (a shadow or glow is only the cast; the object follows).
+        if (await drawEffect(st, op, op.effect, carry)) return;
+        // No painter: a shadow or glow is left out (the object itself is still drawn); a blurred object is drawn sharp.
         if (!st.warnings.some((w) => w.code === 'effects-unsupported')) st.warnings.push({ code: 'effects-unsupported' });
         if (op.effect.type !== 'blur') return;
       }
@@ -269,8 +348,8 @@ async function writeOp(st: PageState, op: SceneOp, carry: Carry): Promise<void> 
 /**
  * Writes one page per scene, as vector graphics: fills, strokes with caps, joins and dashes, clipping,
  * axial and radial gradients (shading patterns), opacity and blend modes (graphics states) and embedded
- * PNG and JPEG images. Gradient transparency is kept with luminosity soft masks. Shadows and glows and WebP images are not representable
- * and come back as warnings.
+ * PNG and JPEG images. Gradient transparency is kept with luminosity soft masks. Shadows, glows and blur are pictures made by the host
+ * (`rasterizeEffect`; without it they come back as warnings, as do WebP images).
  */
 export async function writePdf(scenes: readonly Scene[], images: ImageStore, options: PdfOptions = {}): Promise<{ bytes: Uint8Array; warnings: ExportWarning[] }> {
   const doc = await PDFDocument.create();
@@ -285,6 +364,7 @@ export async function writePdf(scenes: readonly Scene[], images: ImageStore, opt
       images,
       formats: options.imageFormats ?? {},
       warnings,
+      rasterizeEffect: options.rasterizeEffect,
       gs: new Map(),
       xobjects: new Map(),
       counter: { gs: 0, pattern: 0, image: 0 },

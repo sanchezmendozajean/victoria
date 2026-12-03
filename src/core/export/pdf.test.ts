@@ -195,6 +195,35 @@ describe('PDF export', () => {
     expect(await pageContent(bytes)).toContain('1 0 0 rg');
   });
 
+  it('draws a shadow as a picture when the host can paint it, with no warning', async () => {
+    const s = setup();
+    const r = s.add(createRect(s.ids, 50, 50));
+    s.look(r.id, fillRed());
+    s.session.run(addModifier(s.space().id, [{ nodeId: r.id, mod: newModifier(s.ids, 'drop-shadow', { ...defaultParams('drop-shadow'), blur: 6 }) }]));
+    const regions: { width: number; height: number }[] = [];
+    const { bytes, warnings } = await writePdf([s.scene()], s.session.images, {
+      rasterizeEffect: async (_group, region) => {
+        regions.push(region);
+        return PIXEL;
+      },
+    });
+    expect(warnings).toEqual([]);
+    expect(regions).toHaveLength(1);
+    expect(regions[0]!.width).toBeGreaterThan(50);
+    const content = await pageContent(bytes);
+    expect(content).toContain('/Im1 Do');
+    expect(content).toContain('1 0 0 rg'); // the object still follows its shadow
+  });
+
+  it('falls back to the warning when the host painter gives nothing', async () => {
+    const s = setup();
+    const r = s.add(createRect(s.ids, 50, 50));
+    s.look(r.id, fillRed());
+    s.session.run(addModifier(s.space().id, [{ nodeId: r.id, mod: newModifier(s.ids, 'blur', { radius: 6 }) }]));
+    const { warnings } = await writePdf([s.scene()], s.session.images, { rasterizeEffect: async () => null });
+    expect(warnings.map((w) => w.code)).toEqual(['effects-unsupported']);
+  });
+
   it('draws a blurred object sharp, with a warning', async () => {
     const s = setup();
     const r = s.add(createRect(s.ids, 50, 50));

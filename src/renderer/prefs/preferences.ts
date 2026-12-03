@@ -42,6 +42,8 @@ export interface ExportMemory {
   jpgQuality: number;
   minifySvg: boolean;
   pdfSinglePdf: boolean;
+  /** Resolution (ppi) of the pictures that stand for shadows, glows and blur in a PDF. */
+  pdfEffectPpi: number;
   /** Exportar para pantallas: the formats list and "open the folder when done". */
   rows: OutputSpec[];
   openWhenDone: boolean;
@@ -59,6 +61,7 @@ export const DEFAULT_EXPORT_MEMORY: ExportMemory = {
   jpgQuality: 90,
   minifySvg: false,
   pdfSinglePdf: true,
+  pdfEffectPpi: 150,
   rows: [{ format: 'png', ppi: 72, suffix: '' }],
   openWhenDone: true,
 };
@@ -83,6 +86,7 @@ function sanitizeExportMemory(raw: unknown): ExportMemory {
     jpgQuality: num(e.jpgQuality, 1, 100, d.jpgQuality),
     minifySvg: typeof e.minifySvg === 'boolean' ? e.minifySvg : d.minifySvg,
     pdfSinglePdf: typeof e.pdfSinglePdf === 'boolean' ? e.pdfSinglePdf : d.pdfSinglePdf,
+    pdfEffectPpi: num(e.pdfEffectPpi, 72, 600, d.pdfEffectPpi),
     rows: rows.length > 0 ? rows : d.rows,
     openWhenDone: typeof e.openWhenDone === 'boolean' ? e.openWhenDone : d.openWhenDone,
   };
