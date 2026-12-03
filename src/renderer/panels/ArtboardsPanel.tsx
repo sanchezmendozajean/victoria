@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { sendArtboardToSpaceOf } from '../documents/spaceActions';
 import { MenuPopup, type MenuEntry } from '../components/Menu';
 import { getActiveSpace, setUnits, type Units } from '../../core';
-import { activeArtboardOf, deleteArtboardOf, duplicateArtboardOf, fitToArtwork, fitToSelection, moveArtboardTo, newArtboardIn, renameArtboardOf, shiftArtboard } from '../app/artboardActions';
+import { activeArtboardOf, deleteArtboardOf, duplicateArtboardOf, fitToArtwork, fitToSelection, moveArtboardTo, newArtboardIn, renameArtboardOf } from '../app/artboardActions';
 import { useUi } from '../app/store';
 import { canvasApi } from '../canvas/api';
 import { formatLength } from '../canvas/units';
@@ -26,13 +26,13 @@ export function ArtboardsPanel() {
   const [renaming, setRenaming] = useState<string | null>(null);
   const [sendAnchor, setSendAnchor] = useState<DOMRect | null>(null);
   const [over, setOver] = useState<{ id: string; after: boolean } | null>(null);
+  const [dragging, setDragging] = useState<string | null>(null);
   const session = documents.active?.session;
   if (!session) return null;
   const space = getActiveSpace(session.document);
   const units = session.document.meta.units;
   // `activeMap` is read so the panel repaints when the active artboard changes.
   const current = space.artboards.find((a) => a.id === activeMap[space.id]) ?? activeArtboardOf(space);
-  const index = current ? space.artboards.findIndex((a) => a.id === current.id) : -1;
   const hasSelection = session.selection.spaceId === space.id && session.selection.ids.length > 0;
   const many = space.artboards.length > 1;
   const others = session.document.spaces.filter((s) => s.id !== space.id);
@@ -66,17 +66,35 @@ export function ArtboardsPanel() {
         <span className="vc-plabel">{t('properties.units')}</span>
         <Choice value={units} label={t('properties.units')} testId="artboards-units" width={72} options={UNITS.map((u) => ({ id: u, label: u }))} onChange={(u) => session.run(setUnits(u))} />
       </div>
-      <div className="vc-artboards__list" role="list">
+      <div
+        className="vc-artboards__list"
+        role="list"
+        // Dropping on the empty space below the rows sends the artboard to the end of the list.
+        onDragOver={(e) => {
+          const last = space.artboards[space.artboards.length - 1];
+          if (e.target !== e.currentTarget || !last || !e.dataTransfer.types.includes(DRAG_TYPE)) return;
+          e.preventDefault();
+          if (over?.id !== last.id || !over.after) setOver({ id: last.id, after: true });
+        }}
+        onDrop={(e) => {
+          const dragged = e.dataTransfer.getData(DRAG_TYPE);
+          setOver(null);
+          if (e.target !== e.currentTarget || !dragged) return;
+          e.preventDefault();
+          moveArtboardTo(session, dragged, space.artboards.length - 1);
+        }}
+      >
         {space.artboards.map((board, i) => (
           <div
             key={board.id}
             role="listitem"
-            className={cx('vc-artboardrow', board.id === current?.id && 'is-active', over?.id === board.id && (over.after ? 'is-over-after' : 'is-over-before'))}
+            className={cx('vc-artboardrow', board.id === current?.id && 'is-active', dragging === board.id && 'is-dragging', over?.id === board.id && (over.after ? 'is-over-after' : 'is-over-before'))}
             data-testid="artboards-row"
             draggable={renaming !== board.id}
             onDragStart={(e) => {
               e.dataTransfer.setData(DRAG_TYPE, board.id);
               e.dataTransfer.effectAllowed = 'move';
+              setDragging(board.id);
             }}
             onDragOver={(e) => {
               if (!e.dataTransfer.types.includes(DRAG_TYPE)) return;
@@ -91,13 +109,17 @@ export function ArtboardsPanel() {
               setOver(null);
               if (!dragged) return;
               e.preventDefault();
+              e.stopPropagation();
               const from = space.artboards.findIndex((a) => a.id === dragged);
               const r = e.currentTarget.getBoundingClientRect();
               const slot = i + (e.clientY > r.top + r.height / 2 ? 1 : 0);
               // Removing the dragged board first shifts everything after it one place up.
               if (from >= 0) moveArtboardTo(session, dragged, from < slot ? slot - 1 : slot);
             }}
-            onDragEnd={() => setOver(null)}
+            onDragEnd={() => {
+              setOver(null);
+              setDragging(null);
+            }}
             onClick={() => {
               setActive(space.id, board.id);
               canvasApi.current?.revealRect({ minX: board.x, minY: board.y, maxX: board.x + board.w, maxY: board.y + board.h });
@@ -146,8 +168,6 @@ export function ArtboardsPanel() {
         {button('artboards-fit-art', 'artboard-fit-art', t('artboards.fitArt'), !current, () => current && fitToArtwork(session, current.id))}
         {button('artboards-fit-selection', 'artboard-fit-selection', t('artboards.fitSelection'), !current || !hasSelection, () => current && fitToSelection(session, current.id))}
         <span style={{ flex: 1 }} />
-        {button('artboards-up', 'chevron-up', t('artboards.moveUp'), index <= 0, () => current && shiftArtboard(session, current.id, -1))}
-        {button('artboards-down', 'chevron-down', t('artboards.moveDown'), index < 0 || index >= space.artboards.length - 1, () => current && shiftArtboard(session, current.id, 1))}
         {button('artboards-delete', 'artboard-delete', t('artboards.delete'), !many, () => current && deleteArtboardOf(session, current.id))}
       </div>
       {sendAnchor && <MenuPopup entries={sendEntries()} anchor={{ rect: sendAnchor, placement: 'right' }} onClose={() => setSendAnchor(null)} />}

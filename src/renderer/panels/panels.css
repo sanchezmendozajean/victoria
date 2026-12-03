@@ -1077,6 +1077,9 @@
   font-size: var(--fs-label);
   cursor: default;
 }
+.vc-artboardrow.is-dragging {
+  opacity: 0.5;
+}
 .vc-artboardrow:hover {
   background: var(--bg-hover);
 }

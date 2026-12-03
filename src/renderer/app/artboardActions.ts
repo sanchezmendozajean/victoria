@@ -75,13 +75,6 @@ export function deleteArtboardOf(session: DocumentSession, id: string): void {
   if (useUi.getState().activeArtboard[space.id] === id) select(space, space.artboards.find((a) => a.id !== id)?.id ?? '');
 }
 
-export function shiftArtboard(session: DocumentSession, id: string, delta: -1 | 1): void {
-  const space = getActiveSpace(session.document);
-  const index = space.artboards.findIndex((a) => a.id === id);
-  if (index < 0) return;
-  session.run(reorderArtboard(space.id, id, index + delta));
-}
-
 export const renameArtboardOf = (session: DocumentSession, id: string, name: string): void => {
   const space = getActiveSpace(session.document);
   const clean = name.trim();

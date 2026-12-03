@@ -32,16 +32,17 @@ test.describe('Panel Mesas de trabajo', () => {
     await page.keyboard.press('Enter');
     await expect(page.getByTestId('artboards-name').nth(1)).toHaveText('Portada');
 
-    // The selected row moves down (order of export and print).
-    await page.getByTestId('artboards-up').click();
-    await expect(page.getByTestId('artboards-name').first()).toHaveText('Portada');
-    await page.keyboard.press('Control+z');
-    await expect(page.getByTestId('artboards-name').nth(1)).toHaveText('Portada');
-
     // Drag the last row to the top.
     await rows(page).nth(2).dragTo(rows(page).first(), { targetPosition: { x: 40, y: 2 } });
     await expect(page.getByTestId('artboards-index').first()).toHaveText('1');
     await expect(page.getByTestId('artboards-name').first()).not.toHaveText('Mesa 1');
+
+    // Dropping on the empty space under the rows sends the board to the end.
+    const first = await page.getByTestId('artboards-name').first().textContent();
+    const list = page.getByTestId('artboards-panel').locator('.vc-artboards__list');
+    const box = await list.boundingBox();
+    await rows(page).first().dragTo(list, { targetPosition: { x: 60, y: (box?.height ?? 200) - 6 } });
+    await expect(page.getByTestId('artboards-name').last()).toHaveText(first ?? '');
 
     // Arrange in a single column.
     await page.getByTestId('artboards-arrange').click();

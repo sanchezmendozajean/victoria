@@ -1,5 +1,8 @@
 # Changelog
 
+## Sin publicar
+- **Panel Mesas de trabajo**: se quitan los botones de subir y bajar; el orden se cambia arrastrando las filas, y ahora también se puede soltar en el espacio vacío bajo la lista para mandar la mesa al final. La fila que se arrastra se atenúa.
+
 ## 0.3.0 — Semitono, EPS de Illustrator y selector de color
 - **Diálogos: se enfoca siempre el primer control activo** (por ejemplo «Horizontal» en Transformar → Mover), con el texto de un campo numérico seleccionado, listo para escribir. Vale para todos los diálogos que usan la cabecera común; el selector de color, que es un popover, no roba el foco.
 - **Selector de color con dos pestañas, «Color» y «Muestras»**: la segunda muestra el color actual, las muestras del documento (con selector de grupo cuando hay varios) y los colores recientes; un clic toma el color en vivo. Se abre en la última pestaña usada y sirve también en los campos de color de los modificadores.

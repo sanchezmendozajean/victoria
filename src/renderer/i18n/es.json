@@ -476,8 +476,6 @@
   "artboards.arrange": "Reorganizar todas las mesas…",
   "artboards.fitArt": "Ajustar la mesa a la ilustración",
   "artboards.fitSelection": "Ajustar la mesa a la selección",
-  "artboards.moveUp": "Subir mesa (orden de exportación e impresión)",
-  "artboards.moveDown": "Bajar mesa (orden de exportación e impresión)",
   "artboards.delete": "Eliminar mesa (no su contenido)",
   "arrange.title": "Reorganizar mesas de trabajo",
   "arrange.direction": "Dirección",
