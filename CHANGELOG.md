@@ -1,6 +1,6 @@
 # Changelog
 
-## Sin publicar
+## 0.3.1 — Mesas de trabajo: arrastrar al final
 - **Panel Mesas de trabajo**: se quitan los botones de subir y bajar; el orden se cambia arrastrando las filas, y ahora también se puede soltar en el espacio vacío bajo la lista para mandar la mesa al final. La fila que se arrastra se atenúa.
 
 ## 0.3.0 — Semitono, EPS de Illustrator y selector de color
