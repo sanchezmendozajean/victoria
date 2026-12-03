@@ -51,9 +51,9 @@ export const manager = new DocumentManager({
         message: t('doc.closeUnsaved', { name }),
         detail: t('doc.closeUnsavedDetail'),
         buttons: [
-          { id: 'cancel', label: t('dialog.cancel'), start: true },
-          { id: 'discard', label: t('dialog.discard') },
           { id: 'save', label: t('dialog.save'), variant: 'primary' },
+          { id: 'discard', label: t('dialog.discard') },
+          { id: 'cancel', label: t('dialog.cancel') },
         ],
       });
       return answer as CloseChoice;
