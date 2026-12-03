@@ -103,7 +103,12 @@ test.describe('Spaces (phase 10)', () => {
     await page.getByRole('menuitem', { name: /Propiedades/ }).click();
     await expect(page.getByTestId('space-properties')).toBeVisible();
     await page.getByTestId('space-canvas-theme').uncheck();
-    await page.getByTestId('space-canvas-color').fill('#336699');
+    // The colour is a chip that opens the app's picker: type the hex there and click outside to keep it.
+    await page.getByTestId('space-canvas-color').click();
+    await page.getByTestId('picker-hex').fill('336699');
+    await page.keyboard.press('Enter');
+    await page.getByTestId('space-properties').click({ position: { x: 4, y: 4 } });
+    await expect(page.getByTestId('color-picker')).toHaveCount(0);
     await page.getByTestId('space-props-ok').click();
     await expect(page.getByTestId('space-properties')).toHaveCount(0);
     await expect(page.getByTestId('canvas-surface')).toHaveCSS('background-color', 'rgb(51, 102, 153)');
