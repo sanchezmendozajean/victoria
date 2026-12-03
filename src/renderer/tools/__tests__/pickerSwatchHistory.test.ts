@@ -10,7 +10,7 @@ describe('colour picker · adding swatches while previewing', () => {
   const swatch = (id: string, name: string): Swatch => ({ id, name, color: { model: 'rgb', values: [0, 255, 0] }, global: false });
   const fillOf = (t: ReturnType<typeof createTestHost>, id: string) => {
     const node = t.space().layers[0]!.children.find((c) => c.id === id)!;
-    const item = node.appearance.items.find((i) => i.kind === 'fill');
+    const item = 'appearance' in node ? node.appearance.items.find((i) => i.kind === 'fill') : undefined;
     return item && item.kind === 'fill' && item.paint.type === 'solid' ? item.paint.color.values.join(',') : null;
   };
 
