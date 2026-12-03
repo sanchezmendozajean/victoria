@@ -23,6 +23,10 @@ test.describe('packaged application', () => {
       page.on('console', (m) => m.type() === 'error' && problems.push(m.text()));
       page.on('pageerror', (e) => problems.push(String(e)));
       await page.waitForSelector('[data-testid="titlebar"]');
+      // Fresh profiles open on the start screen; this smoke test wants an empty document instead.
+      await page.evaluate(() => localStorage.setItem('victoria.preferences', JSON.stringify({ startScreen: false })));
+      await page.reload();
+      await page.waitForSelector('[data-testid="titlebar"]');
       await expect(page.getByTestId('canvas-surface')).toBeVisible();
       await expect(page.getByTestId('doc-tabs')).toContainText('Sin título');
 
@@ -42,7 +46,10 @@ test.describe('packaged application', () => {
       const info = await app.evaluate(({ app: a }) => ({ name: a.getName(), packaged: a.isPackaged }));
       expect(info).toEqual({ name: 'Victoria', packaged: true });
     } finally {
-      await app.close();
+      // The drawn shape leaves unsaved changes: closing asks what to do, so discard them to let the app quit.
+      const closing = app.close();
+      await app.firstWindow().then((w) => w.getByTestId('dialog-discard').click({ timeout: 10_000 })).catch(() => undefined);
+      await closing;
     }
   });
 });
