@@ -22,7 +22,8 @@ test.describe('Panel Mesas de trabajo', () => {
     await expect(page.getByTestId('artboards-size').first()).toContainText('×');
 
     await page.getByTestId('artboards-new').click();
-    await page.getByTestId('artboards-duplicate').click();
+    await rows(page).last().click({ button: 'right' });
+    await page.getByRole('menuitem', { name: /Duplicar/ }).click();
     await expect(rows(page)).toHaveCount(3);
     await expect(page.getByTestId('artboards-delete')).toBeEnabled();
 
@@ -54,7 +55,8 @@ test.describe('Panel Mesas de trabajo', () => {
 
     // The dialog belongs to the window: it stays open behind it.
     await expect(panel).toBeVisible();
-    await page.getByTestId('artboards-fit-art').click(); // no artwork: nothing breaks
+    await rows(page).first().click({ button: 'right' });
+    await page.getByRole('menuitem', { name: /Ajustar la mesa a la ilustración/ }).click(); // no artwork: nothing breaks
     await page.getByTestId('artboards-delete').click();
     await expect(rows(page)).toHaveCount(2);
     await page.keyboard.press('Control+z');
@@ -122,19 +124,19 @@ test.describe('Panel Mesas de trabajo', () => {
     await expect(rows(page)).toHaveCount(2);
     await expect(page.getByTestId('space-tab')).toHaveCount(1);
     // Copy: the source keeps both boards and a new Space appears.
-    await page.getByTestId('artboards-send').click();
+    await rows(page).first().click({ button: 'right' });
     await page.getByRole('menuitem', { name: /Copiar a Espacio/ }).hover();
     await page.getByRole('menuitem', { name: /Nuevo Espacio/ }).click();
     await expect(page.getByTestId('space-tab')).toHaveCount(2);
     await expect(rows(page)).toHaveCount(2);
     // Move: the board leaves the source Space.
-    await page.getByTestId('artboards-send').click();
+    await rows(page).first().click({ button: 'right' });
     await page.getByRole('menuitem', { name: /Mover a Espacio/ }).hover();
     await page.getByRole('menuitem', { name: /Nuevo Espacio/ }).click();
     await expect(page.getByTestId('space-tab')).toHaveCount(3);
     await expect(rows(page)).toHaveCount(1);
     // With one board left, moving is not offered.
-    await page.getByTestId('artboards-send').click();
+    await rows(page).first().click({ button: 'right' });
     await expect(page.getByRole('menuitem', { name: /Mover a Espacio/ })).toHaveClass(/disabled/);
     await page.keyboard.press('Escape');
     await page.keyboard.press('Control+z');

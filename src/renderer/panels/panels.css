@@ -248,6 +248,14 @@
   background: var(--bg-active);
   border-color: var(--accent);
 }
+/* Pressed toggle: same look as the pressed buttons of the control bar. */
+.vc-pbutton.is-pressed {
+  background: var(--bg-active);
+  border-color: transparent;
+}
+.vc-pbutton.is-pressed .vc-icon {
+  color: var(--accent);
+}
 /* Always square, and never squeezed by a crowded row. */
 .vc-pbutton--icon {
   width: var(--h-control);

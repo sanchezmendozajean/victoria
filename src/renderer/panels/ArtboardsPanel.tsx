@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { sendArtboardToSpaceOf } from '../documents/spaceActions';
-import { MenuPopup, type MenuEntry } from '../components/Menu';
+import { MenuPopup, type Anchor, type MenuEntry } from '../components/Menu';
 import { getActiveSpace, setUnits, type Units } from '../../core';
 import { activeArtboardOf, deleteArtboardOf, duplicateArtboardOf, fitToArtwork, fitToSelection, moveArtboardTo, newArtboardIn, renameArtboardOf } from '../app/artboardActions';
 import { useUi } from '../app/store';
@@ -11,6 +11,7 @@ import { Icon } from '../components/Icon';
 import { tip } from '../components/Tooltip';
 import { useDocuments } from '../documents';
 import { t } from '../i18n';
+import { usePreferences } from '../prefs/preferences';
 import { Choice } from './kit';
 
 const DRAG_TYPE = 'application/x-victoria-artboard';
@@ -24,9 +25,11 @@ export function ArtboardsPanel() {
   const setActive = useUi((s) => s.setActiveArtboard);
   const openArrange = useUi((s) => s.openArrangeDialog);
   const [renaming, setRenaming] = useState<string | null>(null);
-  const [sendAnchor, setSendAnchor] = useState<DOMRect | null>(null);
+  const [menu, setMenu] = useState<{ boardId: string; anchor: Anchor } | null>(null);
   const [over, setOver] = useState<{ id: string; after: boolean } | null>(null);
   const [dragging, setDragging] = useState<string | null>(null);
+  const withArt = usePreferences((s) => s.prefs.moveArtworkWithArtboard);
+  const setPrefs = usePreferences((s) => s.set);
   const session = documents.active?.session;
   if (!session) return null;
   const space = getActiveSpace(session.document);
@@ -38,9 +41,7 @@ export function ArtboardsPanel() {
   const others = session.document.spaces.filter((s) => s.id !== space.id);
 
   /** "Enviar a un Espacio": move or copy the artboard to another Space, or to a new one. */
-  const sendEntries = (): MenuEntry[] => {
-    const board = current;
-    if (!board) return [];
+  const sendEntries = (board: { id: string }): MenuEntry[] => {
     const targets = (mode: 'copy' | 'move'): MenuEntry[] => [
       ...others.map((s) => ({ id: `${mode}-${s.id}`, label: s.name, icon: 'space-move-to' as const, onSelect: () => sendArtboardToSpaceOf(session, board.id, s.id, mode) })),
       ...(others.length > 0 ? [{ type: 'separator' as const, id: `${mode}-sep` }] : []),
@@ -51,6 +52,16 @@ export function ArtboardsPanel() {
       { id: 'send-copy', label: t('artboards.sendCopy'), icon: 'artboard-duplicate', submenu: targets('copy') },
     ];
   };
+
+  /** Right-click menu of an artboard row. */
+  const menuEntries = (boardId: string): MenuEntry[] => [
+    { id: 'duplicate', label: t('artboards.menu.duplicate'), icon: 'artboard-duplicate', onSelect: () => duplicateArtboardOf(session, boardId) },
+    { type: 'separator', id: 'sep-send' },
+    ...sendEntries({ id: boardId }),
+    { type: 'separator', id: 'sep-fit' },
+    { id: 'fit-art', label: t('artboards.fitArt'), icon: 'artboard-fit-art', onSelect: () => fitToArtwork(session, boardId) },
+    { id: 'fit-selection', label: t('artboards.fitSelection'), icon: 'artboard-fit-selection', disabled: !hasSelection, onSelect: () => fitToSelection(session, boardId) },
+  ];
 
   const button = (testId: string, icon: Parameters<typeof Icon>[0]['id'], tooltip: string, disabled: boolean, onClick: () => void) => (
     <button type="button" className="vc-pbutton vc-pbutton--icon" data-testid={testId} {...tip(tooltip)} disabled={disabled} onClick={onClick}>
@@ -125,6 +136,11 @@ export function ArtboardsPanel() {
               canvasApi.current?.revealRect({ minX: board.x, minY: board.y, maxX: board.x + board.w, maxY: board.y + board.h });
             }}
             onDoubleClick={() => setRenaming(board.id)}
+            onContextMenu={(e) => {
+              e.preventDefault();
+              setActive(space.id, board.id);
+              setMenu({ boardId: board.id, anchor: { rect: { left: e.clientX, top: e.clientY, right: e.clientX, bottom: e.clientY }, placement: 'below' } });
+            }}
           >
             <span className="vc-artboardrow__index" data-testid="artboards-index">{i + 1}</span>
             <Icon id={board.w > board.h ? 'artboard-landscape' : 'artboard-portrait'} size={14} className="vc-field__icon" />
@@ -160,17 +176,21 @@ export function ArtboardsPanel() {
       </div>
       <div className="vc-artboards__toolbar">
         {button('artboards-new', 'artboard-new', t('artboards.new'), false, () => newArtboardIn(session))}
-        {button('artboards-duplicate', 'artboard-duplicate', t('artboards.duplicate'), !current, () => current && duplicateArtboardOf(session, current.id))}
         {button('artboards-arrange', 'artboard-rearrange', t('artboards.arrange'), !many, openArrange)}
-        <button type="button" className="vc-pbutton vc-pbutton--icon" data-testid="artboards-send" {...tip(t('artboards.send'))} disabled={!current} onClick={(e) => setSendAnchor(e.currentTarget.getBoundingClientRect())}>
-          <Icon id="space-move-to" size={16} />
+        <button
+          type="button"
+          className={cx('vc-pbutton', 'vc-pbutton--icon', withArt && 'is-pressed')}
+          aria-pressed={withArt}
+          data-testid="artboards-move-art"
+          {...tip(t('control.artboardMoveArt'))}
+          onClick={() => setPrefs({ moveArtworkWithArtboard: !withArt })}
+        >
+          <Icon id="artboard-move-art" size={16} />
         </button>
-        {button('artboards-fit-art', 'artboard-fit-art', t('artboards.fitArt'), !current, () => current && fitToArtwork(session, current.id))}
-        {button('artboards-fit-selection', 'artboard-fit-selection', t('artboards.fitSelection'), !current || !hasSelection, () => current && fitToSelection(session, current.id))}
         <span style={{ flex: 1 }} />
         {button('artboards-delete', 'artboard-delete', t('artboards.delete'), !many, () => current && deleteArtboardOf(session, current.id))}
       </div>
-      {sendAnchor && <MenuPopup entries={sendEntries()} anchor={{ rect: sendAnchor, placement: 'right' }} onClose={() => setSendAnchor(null)} />}
+      {menu && <MenuPopup entries={menuEntries(menu.boardId)} anchor={menu.anchor} onClose={() => setMenu(null)} />}
     </div>
   );
 }
