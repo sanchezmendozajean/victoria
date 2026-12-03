@@ -1,6 +1,7 @@
 # Changelog
 
-## Sin publicar — Sombras y desenfoques en PDF
+## 0.3.2 — Sombras y desenfoques en PDF, menú de mesas
+- **Panel Mesas de trabajo**: Duplicar, Enviar a un Espacio y los ajustes a ilustración/selección pasan a un menú contextual (clic derecho sobre una mesa, que además la activa). En la barra inferior queda el botón de alternancia global «Mover/copiar ilustración con la mesa», con el mismo aspecto que en la barra de control.
 - **Exportar a PDF** conserva ahora las sombras, resplandores y desenfoques: se convierten en imágenes transparentes (resolución elegible en el diálogo, 150 ppp por defecto; mismo filtro que el SVG) colocadas en su sitio, y el objeto sigue encima como vector. Antes se omitían con un aviso. `writePdf` recibe un `rasterizeEffect` opcional del anfitrión; sin él, se mantiene el aviso.
 
 ## 0.3.1 — Mesas de trabajo: arrastrar al final
