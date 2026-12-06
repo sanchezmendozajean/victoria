@@ -12,7 +12,7 @@ import {
   type Color,
   type Swatch,
 } from '../../core';
-import { applyPaint } from '../app/paintActions';
+import { applyGradientSwatch, applyPaint } from '../app/paintActions';
 import { useUi } from '../app/store';
 import { cx } from '../components/cx';
 import { Icon } from '../components/Icon';
@@ -20,7 +20,7 @@ import { tip } from '../components/Tooltip';
 import { t } from '../i18n';
 import { BASIC_LIBRARY } from './basicSwatches';
 import { solidColorOf } from './FillPanel';
-import { CheckRow, Choice, Row } from './kit';
+import { CheckRow, Choice, gradientCss, Row } from './kit';
 import { usePaintLook } from './PaintWidget';
 import '../components/DialogHost.css';
 import { DialogTitle } from '../components/DialogTitle';
@@ -112,15 +112,16 @@ export function SwatchesPanel() {
             className={cx('vc-swatchitem', currentId === s.id && 'is-current', selected === s.id && 'is-selected')}
             data-testid="swatch"
             data-swatch={s.id}
-            {...tip(`${s.name} · ${colorToHex(s.color)}`)}
+            {...tip(s.gradient ? s.name : `${s.name} · ${colorToHex(s.color)}`)}
             onClick={() => {
               setSelected(s.id);
-              applyPaint(active, { type: 'swatch', swatchId: s.id });
+              if (s.gradient) applyGradientSwatch(active, s.gradient);
+              else applyPaint(active, { type: 'swatch', swatchId: s.id });
             }}
             onDoubleClick={() => setEditing(s.id)}
           >
-            <span className="vc-chip" style={{ width: 16, height: 16, background: colorToCss(s.color) }}>
-              {s.global && <span className="vc-swatchitem__global" />}
+            <span className="vc-chip" style={{ width: 16, height: 16, background: s.gradient ? gradientCss(s.gradient) : colorToCss(s.color) }}>
+              {s.global && !s.gradient && <span className="vc-swatchitem__global" />}
             </span>
             {view === 'list' && <span className="vc-swatchitem__name">{s.name}</span>}
           </button>
@@ -199,7 +200,7 @@ function OptionsDialog({ swatch, onOk, onCancel }: { swatch: Swatch; onOk(patch:
   const [name, setName] = useState(swatch.name);
   const [global, setGlobal] = useState(swatch.global);
   const [hex, setHex] = useState(colorToHex(swatch.color));
-  const valid = hexToColor(hex) !== null;
+  const valid = swatch.gradient !== undefined || hexToColor(hex) !== null;
   return (
     <div className="vc-dialog__backdrop" data-testid="swatch-options">
       <form
@@ -209,7 +210,7 @@ function OptionsDialog({ swatch, onOk, onCancel }: { swatch: Swatch; onOk(patch:
         onSubmit={(e) => {
           e.preventDefault();
           const color = hexToColor(hex);
-          onOk({ name: name.trim() || swatch.name, global, ...(color && hex.toUpperCase() !== colorToHex(swatch.color) ? { color } : {}) });
+          onOk({ name: name.trim() || swatch.name, ...(swatch.gradient ? {} : { global }), ...(color && !swatch.gradient && hex.toUpperCase() !== colorToHex(swatch.color) ? { color } : {}) });
         }}
         onKeyDown={(e) => e.key === 'Escape' && onCancel()}
       >
@@ -220,13 +221,17 @@ function OptionsDialog({ swatch, onOk, onCancel }: { swatch: Swatch; onOk(patch:
             <input className="vc-field__input" data-testid="swatch-name" value={name} onChange={(e) => setName(e.target.value)} autoFocus onKeyDown={(e) => e.stopPropagation()} style={{ textAlign: 'left' }} />
           </div>
         </Row>
-        <Row>
-          <span className="vc-plabel" style={{ width: 70 }}>{t('swatches.colour')}</span>
-          <div className="vc-field" style={{ width: 96 }}>
-            <input className="vc-field__input" data-testid="swatch-hex" value={hex} onChange={(e) => setHex(e.target.value)} onKeyDown={(e) => e.stopPropagation()} aria-invalid={!valid} />
-          </div>
-        </Row>
-        <CheckRow checked={global} onChange={setGlobal} label={t('swatches.global')} testId="swatch-global" />
+        {!swatch.gradient && (
+          <>
+            <Row>
+              <span className="vc-plabel" style={{ width: 70 }}>{t('swatches.colour')}</span>
+              <div className="vc-field" style={{ width: 96 }}>
+                <input className="vc-field__input" data-testid="swatch-hex" value={hex} onChange={(e) => setHex(e.target.value)} onKeyDown={(e) => e.stopPropagation()} aria-invalid={!valid} />
+              </div>
+            </Row>
+            <CheckRow checked={global} onChange={setGlobal} label={t('swatches.global')} testId="swatch-global" />
+          </>
+        )}
         <div className="vc-dialog__buttons">
           <button type="button" className="vc-dialog__button" onClick={onCancel}><Icon id="close" size={14} />{t('dialog.cancel')}</button>
           <button type="submit" className="vc-dialog__button vc-dialog__button--primary" data-testid="swatch-ok" disabled={!valid}><Icon id="check" size={14} />{t('dialog.ok')}</button>

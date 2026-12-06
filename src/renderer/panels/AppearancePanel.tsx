@@ -1,19 +1,24 @@
 import { useState, type PointerEvent as ReactPointerEvent } from 'react';
 import {
   addPaintItem,
+  addSwatch,
+  deepClone,
   clearOwnAppearance,
   duplicateAppearanceItem,
   duplicateModifier,
   getModifier,
+  hexToColor,
   isGroupShape,
   locateNode,
   moveAppearanceItem,
   moveModifier,
   removeAppearanceItem,
   removeModifier,
+  sortStops,
   setPaintItem,
   updateModifier,
   type AppearanceItem,
+  type Gradient,
   type ModifierInstance,
   type ModifierTarget,
   type Node,
@@ -23,7 +28,7 @@ import { applyModifiersToSelection, editModifier, modifierLabelKey, openModifier
 import { MODIFIER_MENU } from '../app/modifierCatalog';
 import { nodeIcon, nodeLabel } from '../app/nodeLabels';
 import { Icon } from '../components/Icon';
-import { MenuPopup, type MenuEntry } from '../components/Menu';
+import { MenuPopup, type Anchor, type MenuEntry } from '../components/Menu';
 import { tip } from '../components/Tooltip';
 import { cx } from '../components/cx';
 import { t, type TranslationKey } from '../i18n';
@@ -84,6 +89,7 @@ export function AppearancePanel() {
   // Index of the fill or stroke being dragged: tells on which side of the target row it will land.
   const setActiveItem = useUi((s) => s.setActiveItem);
   const [paintFrom, setPaintFrom] = useState<number | null>(null);
+  const [menu, setMenu] = useState<{ index: number; anchor: Anchor } | null>(null);
   if (!ctx) return <div className="vc-pempty">{t('fill.noDocument')}</div>;
   if (ctx.ids.length === 0) return <div className="vc-pempty">{t('appearance.noSelection')}</div>;
   const node: Node | undefined = ctx.ids.length === 1 ? locateNode(ctx.space, ctx.ids[0] as string)?.node : undefined;
@@ -183,7 +189,8 @@ export function AppearancePanel() {
         if (source.kind === 'paint') setPaintFrom(source.index);
       }
       key = spotAt(ev.clientX, ev.clientY)?.[0] ?? null;
-      setOver(key);
+      // A modifier dropped on a fill or stroke attaches to it (nested under it): highlight the row instead of a line.
+      setOver(key && source.kind === 'modifier' && key.startsWith('p:') ? `into:${key}` : key);
     };
     const up = (ev: PointerEvent) => {
       const hit = active ? spotAt(ev.clientX, ev.clientY) : null;
@@ -215,6 +222,8 @@ export function AppearancePanel() {
     const def = getModifier(mod.modifierId);
     const key = modifierLabelKey(mod.modifierId);
     const selected = pick?.kind === 'modifier' && pick.id === mod.id;
+    // Shadows and glows show their colour, to tell them apart in the list.
+    const swatchColor = typeof mod.params.color === 'string' ? hexToColor(mod.params.color) : null;
     return (
       <div
         key={mod.id}
@@ -234,6 +243,11 @@ export function AppearancePanel() {
         </button>
         <Icon id={def?.affectsGeometry === false ? 'mod-appearance' : 'mod-structural'} size={14} className="vc-field__icon" />
         <span className="vc-appearance__name" data-testid="appearance-name">{(key ? t(key) : mod.modifierId).replace(/…$/, '')}</span>
+        {swatchColor && (
+          <span data-testid="appearance-modifier-chip">
+            <PaintChip paint={{ type: 'solid', color: swatchColor }} resources={ctx.resources as Resources} size={14} />
+          </span>
+        )}
         <button type="button" className="vc-layerrow__btn" aria-label={t('appearance.edit')} {...tip(t('appearance.edit'))} onClick={(e) => { e.stopPropagation(); editModifier(node.id, mod.id, mod.modifierId); }}>
           <Icon id="fx" size={12} />
         </button>
@@ -246,7 +260,7 @@ export function AppearancePanel() {
     return (
       <div
         key={`paint${index}`}
-        className={cx('vc-appearance__row', selected && 'is-selected', item.visible === false && 'is-off', over === `p:${index}` && (paintFrom !== null && paintFrom > index ? 'is-drop-after' : 'is-drop-before'))}
+        className={cx('vc-appearance__row', selected && 'is-selected', item.visible === false && 'is-off', over === `into:p:${index}` && 'is-drop-into', over === `p:${index}` && (paintFrom !== null && paintFrom > index ? 'is-drop-after' : 'is-drop-before'))}
         role="listitem"
         data-testid="appearance-row"
         data-kind={item.kind}
@@ -254,6 +268,11 @@ export function AppearancePanel() {
         data-drop={JSON.stringify({ paint: index, target: { zone: 'item', index } })}
         onPointerDown={(event) => beginDrag(event, { kind: 'paint', index })}
         onClick={() => pickPaint(index)}
+        onContextMenu={(e) => {
+          e.preventDefault();
+          pickPaint(index);
+          setMenu({ index, anchor: { rect: { left: e.clientX, top: e.clientY, right: e.clientX, bottom: e.clientY }, placement: 'below' } });
+        }}
       >
         <button type="button" className="vc-layerrow__btn" data-testid="appearance-eye" aria-pressed={item.visible !== false} {...tip(t('appearance.toggle'))} onClick={(e) => { e.stopPropagation(); run(setPaintItem(spaceId, node.id, index, { visible: item.visible === false })); }}>
           <Icon id={item.visible === false ? 'visibility-off' : 'visibility'} size={14} />
@@ -271,10 +290,42 @@ export function AppearancePanel() {
           <PaintChip paint={item.paint} resources={ctx.resources as Resources} size={14} />
         </span>
         {item.kind === 'stroke' && (
-          <NumberInput value={Math.round(item.stroke.width * 100) / 100} onCommit={(v) => run(setPaintItem(spaceId, node.id, index, { width: v }))} min={0} step={0.25} decimals={2} suffix="pt" width={64} testId="appearance-weight" tooltip={t('stroke.weight')} />
+          <NumberInput value={Math.round(item.stroke.width * 100) / 100} onCommit={(v) => run(setPaintItem(spaceId, node.id, index, { width: v }))} min={0} step={1} decimals={2} suffix="pt" width={64} testId="appearance-weight" tooltip={t('stroke.weight')} />
         )}
       </div>
     );
+  };
+
+  /** Context menu of a fill or stroke row. */
+  const paintMenu = (index: number): MenuEntry[] => {
+    const item = items[index];
+    if (!item || item.kind === 'modifier') return [];
+    const resources = ctx.resources as Resources;
+    const paintOf = item.paint;
+    const isGradient = paintOf.type === 'linear' || paintOf.type === 'radial';
+    const gradient: Gradient | undefined = isGradient ? resources.gradients.find((g) => g.id === paintOf.gradientId) : undefined;
+    const color = !isGradient && paintOf.type === 'solid' ? paintOf.color : null;
+    const addable = isGradient ? !!gradient : !!color;
+    const add = () => {
+      const base = { id: ctx.session.ids(), name: t('swatches.newName', { n: resources.swatches.length + 1 }), global: false };
+      if (gradient) {
+        const first = sortStops(gradient.stops)[0];
+        run(addSwatch({ ...base, color: deepClone(first?.color ?? { model: 'rgb', values: [0, 0, 0] }), gradient: { ...(deepClone(gradient) as Gradient), id: ctx.session.ids() } }));
+      } else if (color) run(addSwatch({ ...base, color: deepClone(color) }));
+    };
+    return [
+      {
+        id: 'add-swatch',
+        label: t(isGradient ? 'appearance.addGradientToSwatches' : 'appearance.addColorToSwatches'),
+        icon: 'swatch-new',
+        disabled: !addable,
+        ...(paintOf.type === 'swatch' ? { tooltip: t('appearance.alreadySwatch') } : {}),
+        onSelect: add,
+      },
+      { id: 'sep', type: 'separator' },
+      { id: 'duplicate', label: t('appearance.duplicate'), icon: 'duplicate-item', onSelect: () => run(duplicateAppearanceItem(spaceId, node.id, index)) },
+      { id: 'delete', label: t('appearance.delete'), icon: 'delete-item', danger: true, onSelect: () => { run(removeAppearanceItem(spaceId, node.id, index)); setPick(null); } },
+    ];
   };
 
   const paintGroup = ({ item, index }: { item: Extract<AppearanceItem, { kind: 'fill' | 'stroke' }>; index: number }) => (
@@ -312,6 +363,7 @@ export function AppearancePanel() {
         <div className="vc-appearance__rest" data-testid="appearance-rest" onClick={() => setPick(null)} data-drop-key="rest" data-drop={JSON.stringify({ target: { zone: 'object' } })} />
       </div>
       {toolbar}
+      {menu && <MenuPopup entries={paintMenu(menu.index)} anchor={menu.anchor} onClose={() => setMenu(null)} minWidth={200} />}
     </div>
   );
 }

@@ -398,6 +398,8 @@ export interface Swatch {
   /** Global swatches update every object that uses them. */
   global: boolean;
   group?: string;
+  /** A gradient swatch: applying it paints a copy of this gradient; `color` holds its first stop for previews. */
+  gradient?: Gradient;
 }
 
 export interface GradientStop {

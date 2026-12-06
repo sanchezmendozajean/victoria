@@ -1,4 +1,4 @@
-# 06 · Paneles
+﻿# 06 · Paneles
 
 Todos los paneles: acoplables a la columna derecha, agrupables en pestañas, contraíbles a solo ícono, flotantes, y con menú (≡) en su cabecera. El diseño de espacios de trabajo (disposición de paneles) se guarda y se puede restablecer. Cada control lleva ícono y tooltip.
 
@@ -78,6 +78,8 @@ Grosor (con desplegable de valores), extremos (recto/redondeado/proyectado), esq
 
 Rejilla/lista, grupos de color, muestras globales (triángulo blanco en la esquina), nuevas desde la selección, importar paleta (`.ase`, `.gpl`), biblioteca básica incluida.
 
+**Degradados como muestras:** clic derecho sobre un relleno o trazo en Apariencia → «Agregar color a muestras» (o «Agregar degradado a muestras» si es un degradado). Una muestra de degradado guarda una copia del degradado; al aplicarla se pinta una copia ajustada al objeto (no es global ni se vincula).
+
 ## Degradado
 
 Tipo lineal/radial, ángulo, relación de aspecto, barra con puntos de color (añadir con clic, quitar arrastrando fuera), punto medio, opacidad por parada, invertir, aplicar a trazo (dentro/a lo largo/a través).
@@ -155,3 +157,4 @@ Decisiones de comportamiento que la spec no cubría (cada una tiene su prueba) y
 - Capas: arriba la capa superior; ojo (**Alt** = solo esta capa, otra vez la restaura; **Ctrl** = modo contorno de la capa), candado, nombre (doble clic renombra), círculo de destino y cuadro de selección. Clic en un objeto lo selecciona (Mayús/Ctrl alterna); en una capa la marca como **capa activa** (recibe los objetos nuevos cuando no hay selección). Arrastrar reordena capas y objetos y mueve objetos entre capas (los grupos no admiten arrastrar dentro). Botones: nueva capa, nueva subcapa, máscara de recorte (Ctrl+7 / Alt+Ctrl+7: el objeto más alto es la máscara), localizar objeto y eliminar (con aviso si la capa tiene contenido).
 - Propiedades: sin selección, documento (unidades, modo de color, mesa activa y «Editar mesas», reglas, guías, cuadrícula, ajustar a, preferencias rápidas); con objetos, Transformar, forma, Apariencia, Alinear y acciones rápidas.
 - **Cuentagotas (I)**: clic copia relleno, trazo, opacidad y modo de fusión al objeto seleccionado (al aspecto actual si no hay selección); **Alt+clic** aplica el aspecto de la selección al objeto clicado; **Mayús+clic** copia solo el color de la parte clicada (relleno o trazo). No copia modificadores (Fase 9) ni atributos de texto (Fase 7). El cuentagotas de pantalla del panel usa el selector del sistema.
+
