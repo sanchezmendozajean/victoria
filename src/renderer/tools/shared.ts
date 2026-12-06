@@ -80,9 +80,10 @@ export const DRAG_THRESHOLD = 3;
 
 export const dragged = (a: Vec2, b: Vec2): boolean => Math.hypot(a.x - b.x, a.y - b.y) >= DRAG_THRESHOLD;
 
-/** Snaps one point (a click or a drag end) to guides, grid and smart guides; shows the guides drawn. */
-export function snapTo(host: ToolHost, p: Vec2, exclude: ReadonlySet<string> = new Set()): Vec2 {
-  const sources = host.snapSources(exclude);
+/** Snaps one point (a click or a drag end) to guides, grid and smart guides (and to `extraAnchors`, on each axis); shows the guides drawn. */
+export function snapTo(host: ToolHost, p: Vec2, exclude: ReadonlySet<string> = new Set(), extraAnchors: readonly Vec2[] = []): Vec2 {
+  const base = host.snapSources(exclude);
+  const sources = extraAnchors.length > 0 ? { ...base, anchors: [...(base.anchors ?? []), ...extraAnchors] } : base;
   const hasSources = !!(sources.guides?.length || sources.grid || sources.artboards?.length || sources.objects || sources.anchors?.length);
   if (!hasSources) return p;
   const result = snapPoint(p, sources, host.pickTolerance);

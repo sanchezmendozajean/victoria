@@ -3,7 +3,7 @@ import RBush from 'rbush';
 import { multiply } from '../model/matrix';
 import { isLayer } from '../model/queries';
 import type { Layer, LayerChild, Matrix, Node, Space, Vec2 } from '../model/types';
-import { boundsInParent, geometricBoundsInParent, isGroupShape } from './geometry';
+import { boundsInParent, geometricBoundsInParent, geometryBounds, isGroupShape, nodeGeometry } from './geometry';
 import { transformRect, type Rect } from './rect';
 
 /** A visible leaf object with everything hit testing needs; one per leaf, in the R-tree. */
@@ -45,6 +45,19 @@ export function isGeneratedIn(item: IndexItem, isolation: string): boolean {
 const IDENTITY: Matrix = [1, 0, 0, 1, 0, 0];
 
 /** R-tree of one Space (specs/01 · Rendimiento: hit-test < 2 ms with `rbush`). */
+/**
+ * Bounds that other things snap to. Text snaps to its glyph ink (its baseline and cap line), not to the line box
+ * with its ascent and descent room, which no edge of the drawn letters sits on. Area text keeps its frame.
+ */
+function snapBoundsInParent(node: Node): Rect | null {
+  if (node.type === 'text' && !(node.kind === 'area' && node.frame)) {
+    const geometry = nodeGeometry(node);
+    const ink = geometry && geometry.subpaths.length > 0 ? geometryBounds(geometry) : null;
+    if (ink) return transformRect(node.transform, ink);
+  }
+  return geometricBoundsInParent(node);
+}
+
 export class SpaceIndex {
   private readonly tree = new RBush<IndexItem>(16);
   readonly items: IndexItem[] = [];
@@ -92,7 +105,7 @@ export class SpaceIndex {
         const bounds = boundsInParent(child);
         if (!bounds) continue;
         const box = transformRect(parentWorld, bounds);
-        const own = geometricBoundsInParent(child);
+        const own = snapBoundsInParent(child);
         const geometric = own ? transformRect(parentWorld, own) : box;
         this.items.push({ ...box, geometric, id: child.id, order: order++, node: child, world, ancestors, layer, locked: nodeLocked, clips, generated: childGenerated });
       }

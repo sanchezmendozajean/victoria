@@ -174,7 +174,8 @@ export function createGradientTool(): Tool {
 
   /** Where the end of the axis goes: snapped to guides and smart guides, or (Shift) at 45° steps from the start, unsnapped. */
   const endPoint = (host: ToolHost, start: Vec2, event: CanvasPointerEvent): Vec2 => {
-    if (!event.shiftKey) return snapTo(host, event.doc);
+    // The start counts as an anchor, so the end lines up exactly (vertical or horizontal) with its own origin.
+    if (!event.shiftKey) return snapTo(host, event.doc, new Set(), [start]);
     host.setSnapLines(null);
     const d = constrainTo45({ x: event.doc.x - start.x, y: event.doc.y - start.y });
     return { x: start.x + d.x, y: start.y + d.y };
