@@ -390,14 +390,37 @@ function withBlur(env: Env, effects: readonly AppearanceEffect[], draw: () => vo
 /** Far enough off screen that only the shadow of a shape drawn there lands on the canvas. */
 const OFFSCREEN = 100000;
 
+let scratchCanvas: HTMLCanvasElement | OffscreenCanvas | null = null;
+
+/** A transparent canvas of the main canvas's size, reused between shadows. */
+function scratchFor(main: CanvasRenderingContext2D): CanvasRenderingContext2D | null {
+  const { width, height } = main.canvas;
+  if (!scratchCanvas) scratchCanvas = typeof OffscreenCanvas !== 'undefined' ? new OffscreenCanvas(width, height) : document.createElement('canvas');
+  if (scratchCanvas.width !== width) scratchCanvas.width = width;
+  if (scratchCanvas.height !== height) scratchCanvas.height = height;
+  const sctx = scratchCanvas.getContext('2d') as CanvasRenderingContext2D | null;
+  if (!sctx) return null;
+  sctx.setTransform(1, 0, 0, 1, 0, 0);
+  sctx.clearRect(0, 0, width, height);
+  return sctx;
+}
+
 /**
  * Shadows and glows are drawn under what they belong to. Its silhouette (`draw`) is cast from outside the
- * canvas, so only the shadow shows; the shadow follows the fills and strokes that `draw` paints.
+ * canvas, so only the shadow shows. With several fills and strokes (`union`) the silhouette is first merged
+ * into one opaque layer, so the shadow is cast once by the whole and overlaps do not darken it.
  */
-function paintEffects(env: Env, effects: readonly CastEffect[], alpha: number, draw: () => void): void {
+function paintEffects(env: Env, effects: readonly CastEffect[], alpha: number, draw: (e: Env) => void, union = false): void {
   const { ctx } = env;
   const t = ctx.getTransform();
   const scale = Math.sqrt(Math.abs(t.a * t.d - t.b * t.c)) || 1;
+  const layer = union ? scratchFor(ctx) : null;
+  if (layer) {
+    layer.setTransform(t);
+    layer.fillStyle = '#000';
+    layer.strokeStyle = '#000';
+    draw({ ...env, ctx: layer });
+  }
   for (const effect of effects) {
     ctx.save();
     ctx.globalAlpha = 1;
@@ -407,10 +430,15 @@ function paintEffects(env: Env, effects: readonly CastEffect[], alpha: number, d
     ctx.shadowBlur = effect.blur * scale;
     ctx.shadowOffsetX = t.a * dx + t.c * dy - OFFSCREEN;
     ctx.shadowOffsetY = t.b * dx + t.d * dy;
-    ctx.setTransform(t.a, t.b, t.c, t.d, t.e + OFFSCREEN, t.f);
-    ctx.fillStyle = '#000';
-    ctx.strokeStyle = '#000';
-    draw();
+    if (layer) {
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.drawImage(layer.canvas as CanvasImageSource, OFFSCREEN, 0);
+    } else {
+      ctx.setTransform(t.a, t.b, t.c, t.d, t.e + OFFSCREEN, t.f);
+      ctx.fillStyle = '#000';
+      ctx.strokeStyle = '#000';
+      draw(env);
+    }
     ctx.restore();
   }
 }
@@ -448,13 +476,14 @@ function paintAppearance(env: Env, path: Path2D, rule: CanvasFillRule, appearanc
   const casts = evaluated?.effects.filter(isCast) ?? [];
   withBlur(env, evaluated?.effects ?? [], () => {
     if (casts.length > 0) {
-      paintEffects(env, casts, alpha, () => {
+      const visible = appearance.items.filter((i) => i.kind !== 'modifier' && i.paint.type !== 'none' && i.opacity > 0 && i.visible !== false).length;
+      paintEffects(env, casts, alpha, (e) => {
         appearance.items.forEach((item, index) => {
           if (item.kind === 'modifier') return;
           const sh = shapeOf(index);
-          paintSilhouette(env, item, sh.path, sh.rule, sh.outline);
+          paintSilhouette(e, item, sh.path, sh.rule, sh.outline);
         });
-      });
+      }, visible > 1);
     }
     appearance.items.forEach((item, index) => {
       if (item.kind === 'modifier' || item.opacity <= 0 || item.visible === false) return; // modifiers act through the evaluated geometry and effects
@@ -462,7 +491,7 @@ function paintAppearance(env: Env, path: Path2D, rule: CanvasFillRule, appearanc
       withBlur(env, sh.effects, () => {
         // Effects of this fill or stroke alone are cast by it only.
         const own = sh.effects.filter(isCast);
-        if (own.length > 0) paintEffects(env, own, alpha * item.opacity, () => paintSilhouette(env, item, sh.path, sh.rule, sh.outline));
+        if (own.length > 0) paintEffects(env, own, alpha * item.opacity, (e) => paintSilhouette(e, item, sh.path, sh.rule, sh.outline));
         if (item.kind === 'fill' && (item.paint.type === 'linear' || item.paint.type === 'radial')) {
           if (fillGradient(env, sh.path, sh.rule, item.paint, alpha * item.opacity)) return;
         }
