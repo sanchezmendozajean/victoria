@@ -910,6 +910,9 @@ export class CanvasController implements ToolHost, CanvasApi {
     const tool = this.activeGestureTool;
     this.activeGestureTool = null;
     tool?.onPointerUp(this.toEvent(e), this);
+    // A double click with the Selection tool hands over to the Type tool mid-gesture, so the press that started
+    // the edit also ended in another tool: the browser's focus change after it took the hidden input away. Give it back.
+    if (this.tool.editingText && tool !== this.tool) this.setTextInput({ active: true });
     this.updateCursor();
   }
 
