@@ -9,7 +9,9 @@ import {
   geometryBounds,
   nodeGeometry,
   paintTargets,
+  locateNode,
   patchStroke,
+  patchStrokeItem,
   primaryItem,
   setItemOpacity,
   setNodeProps,
@@ -18,6 +20,7 @@ import {
   type Appearance,
   type BlendMode,
   type Color,
+  type Gradient,
   type Matrix,
   type Node,
   type Paint,
@@ -40,6 +43,15 @@ export const nextPaintKey = (): string => `paint${++counter}`;
 function selectedLeaves() {
   const c = actionContext();
   return c ? { c, nodes: paintTargets(c.space, c.ids) } : null;
+}
+
+/** Index of the stroke item picked in Apariencia when exactly one object is selected and owns it; else null. */
+export function pickedStrokeIndex(space: Parameters<typeof locateNode>[0], ids: readonly string[]): number | null {
+  const active = useUi.getState().activeItem;
+  const id = ids[0];
+  if (!active || ids.length !== 1 || !id || active.nodeId !== id) return null;
+  const item = locateNode(space, id)?.node.appearance.items[active.index];
+  return item?.kind === 'stroke' ? active.index : null;
 }
 
 /** Writes a paint into the template of the next objects. */
@@ -78,6 +90,12 @@ export function applyPaint(target: Target, paint: Paint, key?: string): void {
 /** Stroke attributes (weight, caps…) for the selection and for the next objects. */
 export function applyStroke(patch: Partial<StrokeStyle>, key?: string): void {
   const s = selectedLeaves();
+  const picked = s ? pickedStrokeIndex(s.c.space, s.c.ids) : null;
+  if (s && picked !== null) {
+    // A stroke picked in Apariencia is edited on its own object (a group keeps its own strokes).
+    s.c.session.run(patchStrokeItem(s.c.space.id, s.c.ids[0] as string, picked, patch, key));
+    return;
+  }
   if (s && s.nodes.length > 0) s.c.session.run(patchStroke(s.c.space.id, s.c.ids, patch, key));
   updateNewLook((look) => {
     const item = ensureLookItem(look, 'stroke');
@@ -159,6 +177,19 @@ export function paintAsGradient(target: Target | number): void {
     if (bounds) transforms.set(node.id, defaultGradientTransform(bounds, 'linear', 0));
   }
   s.c.session.run(applyGradient(s.c.space.id, s.c.ids, target, { type: 'linear', gradient, transform: [1, 0, 0, 1, 0, 0] }, transforms));
+}
+
+/** Paints the selection's fill or stroke with a copy of a gradient swatch's gradient, fitted to each object. */
+export function applyGradientSwatch(target: Target, source: Gradient): void {
+  const s = selectedLeaves();
+  if (!s || s.nodes.length === 0) return;
+  const gradient = { ...(deepClone(source) as Gradient), id: s.c.session.ids() };
+  const transforms = new Map<string, Matrix>();
+  for (const node of s.nodes) {
+    const bounds = localBounds(node);
+    if (bounds) transforms.set(node.id, defaultGradientTransform(bounds, gradient.type, 0));
+  }
+  s.c.session.run(applyGradient(s.c.space.id, s.c.ids, target, { type: gradient.type, gradient, transform: [1, 0, 0, 1, 0, 0] }, transforms));
 }
 
 /** The selection (or the new-object look) as an appearance template for the Eyedropper. */

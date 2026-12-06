@@ -318,7 +318,7 @@ function ControlPaints() {
         value={weight && !weight.mixed ? Math.round(weight.value * 1000) / 1000 : null}
         onCommit={(v) => applyStroke({ width: v })}
         min={0}
-        step={0.5}
+        step={1}
         decimals={3}
         width={88}
         testId="control-weight"

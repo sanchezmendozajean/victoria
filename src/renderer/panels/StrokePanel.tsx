@@ -2,22 +2,25 @@ import {
   ARROWS,
   ARROW_IDS,
   arrowheadAt,
+  locateNode,
   commonStrokeField,
   primaryItem,
   PROFILE_IDS,
   WIDTH_PROFILES,
   sameNumbers,
   type Mixed,
+  type Resources,
   type StrokeStyle,
   type Vec2,
 } from '../../core';
-import { applyStroke } from '../app/paintActions';
+import { applyStroke, pickedStrokeIndex } from '../app/paintActions';
 import { useUi } from '../app/store';
 import { Icon } from '../components/Icon';
 import { NumberInput } from '../components/NumberInput';
 import { tip } from '../components/Tooltip';
 import { t, type TranslationKey } from '../i18n';
-import { CheckRow, Choice, IconChoice, Row, Section } from './kit';
+import { solidColorOf } from './FillPanel';
+import { CheckRow, PaintChip, Choice, IconChoice, Row, Section } from './kit';
 import { usePanelContext } from './context';
 
 const WEIGHTS = [0.25, 0.5, 0.75, 1, 2, 3, 5, 10, 25, 50, 100];
@@ -27,11 +30,17 @@ const mixedOf = <T,>(value: T): Mixed<T> => ({ mixed: false, value });
 export function StrokePanel() {
   const ctx = usePanelContext();
   const newLook = useUi((s) => s.newLook);
+  useUi((s) => s.activeItem);
   if (!ctx) return <div className="vc-pempty">{t('fill.noDocument')}</div>;
 
   const fromLook = primaryItem(newLook, 'stroke');
   const looked = fromLook && fromLook.kind === 'stroke' ? fromLook.stroke : undefined;
+  // A stroke picked in Apariencia on the single selected object (e.g. a group's own stroke) is the one shown.
+  const pickedAt = pickedStrokeIndex(ctx.space, ctx.ids);
+  const pickedItem = pickedAt !== null && ctx.ids[0] ? locateNode(ctx.space, ctx.ids[0])?.node.appearance.items[pickedAt] : undefined;
+  const pickedStroke = pickedItem?.kind === 'stroke' ? pickedItem.stroke : undefined;
   const field = <K extends keyof StrokeStyle>(name: K, equal?: (a: StrokeStyle[K], b: StrokeStyle[K]) => boolean): Mixed<StrokeStyle[K]> | null => {
+    if (pickedStroke) return mixedOf(pickedStroke[name]);
     if (ctx.leaves.length > 0) return commonStrokeField(ctx.leaves, name, equal);
     return looked ? mixedOf(looked[name]) : null;
   };
@@ -74,7 +83,7 @@ export function StrokePanel() {
             value={width && !width.mixed ? Math.round(width.value * 1000) / 1000 : null}
             onCommit={(v) => applyStroke({ width: v })}
             min={0}
-            step={0.5}
+            step={1}
             decimals={3}
             width={90}
             testId="stroke-weight"
@@ -89,6 +98,24 @@ export function StrokePanel() {
             options={WEIGHTS.map((w) => ({ id: w, label: `${w}` }))}
             onChange={(w) => applyStroke({ width: Number(w) })}
           />
+          <span style={{ flex: 1 }} />
+          <button
+            type="button"
+            className="vc-controlbar__chip"
+            data-testid="stroke-color"
+            {...tip(t('control.stroke'))}
+            disabled={ctx.leaves.length === 0 && pickedAt === null}
+            onClick={(e) => {
+              const paint = pickedItem && pickedItem.kind !== 'modifier' ? pickedItem.paint : ctx.look.stroke.mixed ? null : ctx.look.stroke.value;
+              const color = paint && paint.type !== 'none' ? solidColorOf(paint, ctx.resources as Resources) : undefined;
+              const fallback = color ?? { model: 'rgb' as const, values: [0, 0, 0] };
+              const nodeId = ctx.ids[0];
+              if (pickedAt !== null && nodeId) useUi.getState().openColorPicker('stroke', e.currentTarget, { nodeId, index: pickedAt, color: fallback });
+              else useUi.getState().openColorPicker('stroke', e.currentTarget);
+            }}
+          >
+            <PaintChip paint={pickedItem && pickedItem.kind !== 'modifier' ? pickedItem.paint : ctx.look.stroke.mixed ? null : ctx.look.stroke.value} mixed={pickedAt === null && ctx.look.stroke.mixed} resources={ctx.resources as Resources} size={16} />
+          </button>
         </Row>
         <Row>
           <span className="vc-plabel" style={{ width: 64 }}>{t('stroke.caps')}</span>

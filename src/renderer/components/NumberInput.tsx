@@ -14,7 +14,7 @@ export interface NumberInputProps {
   suffix?: string;
   /** When set, expressions may mix length units ("2 cm + 5 mm") and bare numbers mean this unit. */
   lengthUnit?: Units;
-  /** Wheel and arrow-key step (Shift ×10, Alt ×0,1). */
+  /** Wheel and arrow-key step (Shift ×10, Ctrl ×0,25, Alt ×0,1). */
   step?: number;
   min?: number;
   max?: number;
@@ -30,6 +30,9 @@ export interface NumberInputProps {
 }
 
 const clampTo = (v: number, min?: number, max?: number) => Math.min(max ?? Infinity, Math.max(min ?? -Infinity, v));
+
+/** Step multiplier of the held modifier keys. */
+const modifierFactor = (e: { shiftKey: boolean; ctrlKey: boolean; metaKey: boolean; altKey: boolean }) => (e.shiftKey ? 10 : e.altKey ? 0.1 : e.ctrlKey || e.metaKey ? 0.25 : 1);
 
 export function formatNumber(value: number, decimals: number): string {
   const fixed = (Math.round(value * 10 ** decimals) / 10 ** decimals).toFixed(decimals);
@@ -73,7 +76,7 @@ export function NumberInput({ value, onCommit, suffix, lengthUnit, step = 1, min
       if (off) return;
       event.preventDefault();
       const base = current ?? 0;
-      const amount = s * (event.shiftKey ? 10 : event.altKey ? 0.1 : 1) * (event.deltaY < 0 ? 1 : -1);
+      const amount = s * modifierFactor(event) * (event.deltaY < 0 ? 1 : -1);
       commitValue(clampTo(Math.round((base + amount) * 1e6) / 1e6, lo, hi));
     };
     el.addEventListener('wheel', onWheel, { passive: false });
@@ -111,7 +114,7 @@ export function NumberInput({ value, onCommit, suffix, lengthUnit, step = 1, min
           } else if (event.key === 'ArrowUp' || event.key === 'ArrowDown') {
             event.preventDefault();
             const base = parse(draft ?? shown) ?? value ?? 0;
-            const amount = step * (event.shiftKey ? 10 : event.altKey ? 0.1 : 1) * (event.key === 'ArrowUp' ? 1 : -1);
+            const amount = step * modifierFactor(event) * (event.key === 'ArrowUp' ? 1 : -1);
             setDraft(null);
             onCommit(clampTo(Math.round((base + amount) * 1e6) / 1e6, min, max));
           }

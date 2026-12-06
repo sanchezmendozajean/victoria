@@ -133,7 +133,7 @@ function ObjectProperties() {
           <span className="vc-plabel" style={{ width: 56 }}>{t('toolbar.stroke')}</span>
           {chip('stroke')}
           <span style={{ flex: 1 }} />
-          <NumberInput icon="stroke-weight" suffix="pt" value={weight && !weight.mixed ? Math.round(weight.value * 1000) / 1000 : null} onCommit={(v) => applyStroke({ width: v })} min={0} step={0.5} decimals={3} width={88} testId="properties-weight" tooltip={t('control.strokeWeight')} />
+          <NumberInput icon="stroke-weight" suffix="pt" value={weight && !weight.mixed ? Math.round(weight.value * 1000) / 1000 : null} onCommit={(v) => applyStroke({ width: v })} min={0} step={1} decimals={3} width={88} testId="properties-weight" tooltip={t('control.strokeWeight')} />
         </Row>
         <Row>
           <Icon id="opacity" size={14} className="vc-field__icon" />

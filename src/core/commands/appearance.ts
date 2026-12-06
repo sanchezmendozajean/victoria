@@ -85,6 +85,24 @@ export const patchStroke = (spaceId: string, ids: readonly string[], patch: Part
   },
 });
 
+/** Edits stroke attributes of one stroke item of one object by its position (a group's own stroke, picked in Apariencia). */
+export const patchStrokeItem = (spaceId: string, id: string, index: number, patch: Partial<StrokeStyle>, mergeKey?: string): Command => ({
+  label: 'appearance.strokeStyle',
+  spaceId,
+  ...mergeKeyOf('appearance.strokeStyle', mergeKey ? `${id}:${index}:${mergeKey}` : undefined),
+  apply: (d) => {
+    const space = findSpace(d, spaceId);
+    const found = space ? locateNode(space as Space, id) : null;
+    const item = found ? (found.node as Draft<Node>).appearance.items[index] : null;
+    if (!item || item.kind !== 'stroke') return;
+    for (const [key, value] of Object.entries(patch)) {
+      const target = item.stroke as Record<string, unknown>;
+      if (value === undefined) delete target[key];
+      else target[key] = deepClone(value);
+    }
+  },
+});
+
 export const setItemOpacity = (spaceId: string, ids: readonly string[], target: Target, opacity: number, mergeKey?: string): Command => ({
   label: 'appearance.opacity',
   spaceId,
