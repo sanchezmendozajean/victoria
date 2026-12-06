@@ -55,6 +55,43 @@
   background: var(--bg-app);
 }
 
+.vc-dock__column {
+  position: relative;
+}
+.vc-dock__grip {
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  z-index: 2;
+  width: 4px;
+  cursor: ew-resize;
+}
+.vc-dock__grip:hover {
+  background: var(--accent);
+  opacity: 0.5;
+}
+/* Thin line between two open groups, with a taller invisible hit area */
+.vc-dock__splitter {
+  position: relative;
+  flex: none;
+  height: 0;
+  z-index: 2;
+  cursor: ns-resize;
+}
+.vc-dock__splitter::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: -3px;
+  height: 6px;
+}
+.vc-dock__splitter:hover::before {
+  background: var(--accent);
+  opacity: 0.5;
+}
+
 .vc-group {
   display: flex;
   flex-direction: column;

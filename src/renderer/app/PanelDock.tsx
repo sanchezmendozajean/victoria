@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type DragEvent, type PointerEvent as ReactPointerEvent } from 'react';
+import { Fragment, useEffect, useRef, useState, type DragEvent, type PointerEvent as ReactPointerEvent } from 'react';
 import { Icon } from '../components/Icon';
 import { MenuPopup, type Anchor, type MenuEntry } from '../components/Menu';
 import { cx } from '../components/cx';
@@ -6,6 +6,7 @@ import { tip } from '../components/Tooltip';
 import { t } from '../i18n';
 import type { PanelGroup } from '../panels/layout';
 import { loadFloatSizes, saveFloatSizes, type FloatSizes } from '../panels/floatSizes';
+import { DOCK_WIDTH_MAX, DOCK_WIDTH_MIN, GROUP_MIN_HEIGHT, loadDockSizes, saveDockSizes, type DockSizes } from '../panels/dockSizes';
 import { PanelBody } from '../panels/PanelBody';
 import { PANELS, type PanelId } from '../panels/registry';
 import { useUi } from './store';
@@ -28,6 +29,12 @@ const FLOAT_MIN = { w: 270, h: 120 };
 /** Remembered per panel, between openings and restarts. */
 let floatSizes: FloatSizes | null = null;
 const sizesNow = (): FloatSizes => (floatSizes ??= loadFloatSizes());
+
+let dockSizes: DockSizes | null = null;
+const dockNow = (): DockSizes => (dockSizes ??= loadDockSizes());
+const setDock = (next: DockSizes) => {
+  dockSizes = next;
+};
 
 const hasPanel = (event: DragEvent) => event.dataTransfer.types.includes(DRAG_TYPE);
 
@@ -75,6 +82,57 @@ export function PanelDock() {
     target.addEventListener('pointermove', move);
     target.addEventListener('pointerup', end);
     target.addEventListener('pointercancel', end);
+  };
+
+  const columnRef = useRef<HTMLDivElement>(null);
+
+  /** Generic pointer-capture drag: reports the delta from the start point. */
+  const drag = (event: ReactPointerEvent<HTMLElement>, onMove: (dx: number, dy: number) => void) => {
+    if (event.button !== 0) return;
+    event.preventDefault();
+    const target = event.currentTarget;
+    target.setPointerCapture(event.pointerId);
+    const x0 = event.clientX;
+    const y0 = event.clientY;
+    const move = (e: PointerEvent) => {
+      onMove(e.clientX - x0, e.clientY - y0);
+      setSizesVersion((v) => v + 1);
+    };
+    const end = () => {
+      saveDockSizes(dockNow());
+      target.removeEventListener('pointermove', move);
+      target.removeEventListener('pointerup', end);
+      target.removeEventListener('pointercancel', end);
+    };
+    target.addEventListener('pointermove', move);
+    target.addEventListener('pointerup', end);
+    target.addEventListener('pointercancel', end);
+  };
+
+  // The column hangs from the window's right edge, so dragging its left edge leftwards widens it.
+  const startColumnResize = (event: ReactPointerEvent<HTMLElement>) => {
+    const w0 = columnRef.current?.getBoundingClientRect().width ?? 0;
+    const max = Math.min(DOCK_WIDTH_MAX, Math.max(DOCK_WIDTH_MIN, window.innerWidth - 400));
+    drag(event, (dx) => {
+      setDock({ ...dockNow(), width: Math.round(Math.min(max, Math.max(DOCK_WIDTH_MIN, w0 - dx))) });
+    });
+  };
+
+  // Moves the boundary between an open group and the next open one, keeping their combined height.
+  const startGroupResize = (event: ReactPointerEvent<HTMLElement>, aboveId: string, belowId: string) => {
+    const heights: Record<string, number> = {};
+    columnRef.current?.querySelectorAll<HTMLElement>('.vc-group.is-open').forEach((el) => {
+      if (el.dataset.group) heights[el.dataset.group] = el.getBoundingClientRect().height;
+    });
+    const a0 = heights[aboveId];
+    const b0 = heights[belowId];
+    if (a0 === undefined || b0 === undefined) return;
+    // Freeze every open group at its current height so only the two neighbours change.
+    setDock({ ...dockNow(), weights: { ...dockNow().weights, ...heights } });
+    drag(event, (_dx, dy) => {
+      const d = Math.min(b0 - GROUP_MIN_HEIGHT, Math.max(GROUP_MIN_HEIGHT - a0, dy));
+      setDock({ ...dockNow(), weights: { ...dockNow().weights, [aboveId]: a0 + d, [belowId]: b0 - d } });
+    });
   };
 
   // The floating window of a strip panel closes on any outside click.
@@ -156,15 +214,25 @@ export function PanelDock() {
         ))}
       </div>
 
-      <div className="vc-dock__column" data-testid="panel-column">
-        {groups.map((group) => {
+      <div
+        ref={columnRef}
+        className="vc-dock__column"
+        data-testid="panel-column"
+        style={dockNow().width ? { width: dockNow().width ?? undefined } : undefined}
+      >
+        <div className="vc-dock__grip" data-testid="dock-resize-width" onPointerDown={startColumnResize} />
+        {groups.map((group, index) => {
           const compact = isCompact(group);
+          const nextOpen = group.open ? groups.slice(index + 1).find((g) => g.open) : undefined;
+          // Saved heights apply only while every open group has one; otherwise groups share the space equally.
+          const weight = groups.every((g) => !g.open || dockNow().weights[g.id]) ? dockNow().weights[group.id] : undefined;
           return (
+            <Fragment key={group.id}>
             <section
-              key={group.id}
               className={cx('vc-group', group.open && 'is-open', dropTarget === group.id && 'is-drop')}
               data-testid="panel-group"
               data-group={group.id}
+              style={group.open && weight ? { flex: `${weight} 1 0` } : undefined}
             >
               <div
                 className="vc-group__tabs"
@@ -230,6 +298,16 @@ export function PanelDock() {
                 </div>
               )}
             </section>
+            {nextOpen && (
+              <div
+                className="vc-dock__splitter"
+                role="separator"
+                aria-orientation="horizontal"
+                data-testid="group-resize"
+                onPointerDown={(e) => startGroupResize(e, group.id, nextOpen.id)}
+              />
+            )}
+            </Fragment>
           );
         })}
       </div>
