@@ -12,6 +12,7 @@ import { FxButton } from './AppearancePanel';
 import { CheckRow, Choice, PaintChip, Row, Section } from './kit';
 import { usePanelContext, type PanelContext } from './context';
 import { usePaintLook } from './PaintWidget';
+import { usePreferences } from '../prefs/preferences';
 import { ImageSection } from './ImageSection';
 import { ShapeParams } from './ShapeParams';
 import { TraceSection } from './TraceSection';
@@ -49,7 +50,10 @@ function DocumentProperties() {
             testId="properties-units"
             width={110}
             options={(['px', 'mm', 'cm', 'pt', 'in'] as Units[]).map((u) => ({ id: u, label: u }))}
-            onChange={(u) => ctx.session.run(setUnits(u as Units))}
+            onChange={(u) => {
+              ctx.session.run(setUnits(u as Units));
+              usePreferences.getState().set({ units: u as Units });
+            }}
           />
         </Row>
         <Row>

@@ -3,11 +3,16 @@ import { AutosavePolicy } from '../../core';
 import { DEFAULT_PREFERENCES, pencilTolerancePx, sanitizePreferences, sanitizeShortcuts } from './preferences';
 
 describe('preferences', () => {
+  it('keeps a valid unit and falls back to mm for an unknown one', () => {
+    expect(sanitizePreferences({ units: 'in' }).units).toBe('in');
+    expect(sanitizePreferences({ units: 'km' }).units).toBe('mm');
+  });
+
   it('unknown or out-of-range stored values fall back to the defaults, valid ones are kept', () => {
     expect(sanitizePreferences(null)).toEqual(DEFAULT_PREFERENCES);
     expect(sanitizePreferences('x')).toEqual(DEFAULT_PREFERENCES);
     expect(sanitizePreferences({ autoAddDelete: 'yes', pencilFidelity: 9, autosaveMinutes: -3 })).toEqual(DEFAULT_PREFERENCES);
-    expect(sanitizePreferences({ autoAddDelete: false, pencilFidelity: 5, autosaveMinutes: 10.4 })).toEqual({ autoAddDelete: false, pencilFidelity: 5, autosaveMinutes: 10, startScreen: true, placeLinked: false, shortcuts: {}, linuxNoticeSeen: false, moveArtworkWithArtboard: true, tracePreset: 'colors16', svgSaveNotice: true, autoUpdate: true, arrange: DEFAULT_PREFERENCES.arrange, exportMemory: DEFAULT_PREFERENCES.exportMemory });
+    expect(sanitizePreferences({ autoAddDelete: false, pencilFidelity: 5, autosaveMinutes: 10.4 })).toEqual({ autoAddDelete: false, pencilFidelity: 5, autosaveMinutes: 10, startScreen: true, placeLinked: false, shortcuts: {}, linuxNoticeSeen: false, moveArtworkWithArtboard: true, tracePreset: 'colors16', svgSaveNotice: true, autoUpdate: true, arrange: DEFAULT_PREFERENCES.arrange, exportMemory: DEFAULT_PREFERENCES.exportMemory, units: 'mm' });
   });
 
   it('keeps valid export settings and cleans the rest', () => {

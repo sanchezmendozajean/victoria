@@ -121,3 +121,21 @@
   background: #fff;
   border: 1px solid var(--border, #3a3b3f);
 }
+
+.vc-start__units {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 12px;
+  font-size: 12px;
+  color: var(--text-muted, #9aa0a6);
+}
+.vc-start__units select {
+  height: 24px;
+  padding: 0 8px;
+  color: var(--text);
+  background: var(--bg-input, #1f2023);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  font: inherit;
+}

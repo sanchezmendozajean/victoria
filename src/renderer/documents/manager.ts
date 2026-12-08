@@ -26,6 +26,7 @@ import {
   type Selection,
   type Units,
 } from '../../core';
+import { getPreferences } from '../prefs/preferences';
 import type { AutosaveEntry, DialogLabels, OpenedFile, SaveRequest, SaveResult } from '../../shared/ipc';
 
 /** The slice of `window.victoria` the manager needs; tests pass a fake. */
@@ -230,6 +231,8 @@ export class DocumentManager {
       board.h = custom.h;
       delete board.preset;
       document.meta.units = custom.units;
+    } else {
+      document.meta.units = getPreferences().units;
     }
     return this.adopt(new DocumentSession(document, { ids }), null);
   }

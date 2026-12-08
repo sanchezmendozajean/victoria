@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import { TRACE_PRESETS, type ArtboardArrangeDirection, type ExportFormat, type ExportScope, type TracePresetId } from '../../core';
+import { TRACE_PRESETS, type ArtboardArrangeDirection, type ExportFormat, type ExportScope, type TracePresetId, type Units } from '../../core';
 import type { BackgroundChoice, OutputSpec } from '../export/exporter';
 import { DEFAULT_SHORTCUTS, isShortcutAction, isValidAccelerator, normalizeAccelerator, setShortcutOverrides } from '../app/shortcuts';
 
@@ -31,6 +31,8 @@ export interface Preferences {
   arrange: ArrangeSettings;
   /** Last values used in Archivo › Exportar… and Exportar para pantallas…, so the dialogs open as they were left. */
   exportMemory: ExportMemory;
+  /** Units new documents start with: the last ones picked on the start screen or in the document properties. */
+  units: Units;
 }
 
 export interface ExportMemory {
@@ -102,7 +104,8 @@ export interface ArrangeSettings {
 const ARRANGE_DIRECTIONS: readonly ArtboardArrangeDirection[] = ['row', 'row-rtl', 'column'];
 export const DEFAULT_ARRANGE: ArrangeSettings = { columns: 0, spacing: (20 * 72) / 25.4, direction: 'row', moveArtwork: true };
 
-export const DEFAULT_PREFERENCES: Preferences = { autoAddDelete: true, pencilFidelity: 3, autosaveMinutes: 1, startScreen: true, placeLinked: false, shortcuts: {}, linuxNoticeSeen: false, moveArtworkWithArtboard: true, tracePreset: 'colors16', svgSaveNotice: true, autoUpdate: true, arrange: DEFAULT_ARRANGE, exportMemory: DEFAULT_EXPORT_MEMORY };
+export const DEFAULT_PREFERENCES: Preferences = { autoAddDelete: true, pencilFidelity: 3, autosaveMinutes: 1, startScreen: true, placeLinked: false, shortcuts: {}, linuxNoticeSeen: false, moveArtworkWithArtboard: true, tracePreset: 'colors16', svgSaveNotice: true, autoUpdate: true, arrange: DEFAULT_ARRANGE, exportMemory: DEFAULT_EXPORT_MEMORY, units: 'mm' };
+export const UNITS: readonly Units[] = ['px', 'mm', 'cm', 'pt', 'in'];
 
 export const AUTOSAVE_MINUTES = { min: 1, max: 30 } as const;
 const STORAGE_KEY = 'victoria.preferences';
@@ -130,6 +133,7 @@ export function sanitizePreferences(raw: unknown): Preferences {
     autoUpdate: typeof source.autoUpdate === 'boolean' ? source.autoUpdate : DEFAULT_PREFERENCES.autoUpdate,
     arrange: sanitizeArrange(source.arrange),
     exportMemory: sanitizeExportMemory(source.exportMemory),
+    units: UNITS.find((u) => u === source.units) ?? DEFAULT_PREFERENCES.units,
   };
 }
 
