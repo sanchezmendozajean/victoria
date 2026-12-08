@@ -56,6 +56,7 @@ export const ICONS = {
   // Mesas de trabajo
   "artboard-new": "<rect x=\"5\" y=\"5\" width=\"10\" height=\"10\" rx=\"0\" /><path d=\"M5 2v2\"/><path d=\"M2 5h2\"/><path d=\"M15 2v2\"/><path d=\"M2 15h2\"/><path d=\"M19 15v6\"/><path d=\"M16 18h6\"/>",
   "artboard-delete": "<path d=\"M3 6h18\"/><path d=\"M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6\"/><path d=\"M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2\"/><path d=\"M10 11v6\"/><path d=\"M14 11v6\"/>",
+  "artboard-swap-size": "<rect x=\"3\" y=\"9\" width=\"12\" height=\"12\" rx=\"1\" /><path d=\"M13 4h4a3 3 0 0 1 3 3v3\"/><path d=\"m17.5 7.5 2.5 2.5 2.5-2.5\"/>",
   "artboard-duplicate": "<rect x=\"8\" y=\"8\" width=\"14\" height=\"14\" rx=\"2\" /><path d=\"M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2\"/>",
   "artboard-options": "<path d=\"M20 7h-9\"/><path d=\"M14 17H5\"/><circle cx=\"17\" cy=\"17\" r=\"3\" /><circle cx=\"7\" cy=\"7\" r=\"3\" />",
   "artboard-portrait": "<rect x=\"6\" y=\"2\" width=\"12\" height=\"20\" rx=\"2\" />",

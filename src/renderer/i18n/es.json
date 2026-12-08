@@ -179,6 +179,7 @@
   "control.artboardNew": "Nueva",
   "control.artboardNewTip": "Nueva mesa de trabajo junto a la última",
   "control.artboardDelete": "Eliminar",
+  "control.artboardSwapTip": "Invertir alto y ancho de la mesa (mantiene el centro)",
   "control.artboardMoveArt": "Mover/copiar ilustración con la mesa (desactivado: la mesa se mueve sin su contenido)",
   "control.artboardDeleteTip": "Eliminar la mesa activa (no su contenido)",
   "control.deleteAnchor": "Eliminar ancla",

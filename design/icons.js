@@ -93,6 +93,7 @@
     ['Mesas de trabajo', [
       ['artboard-new', 'custom', R(5, 5, 10, 10) + P('M5 2v2', 'M2 5h2', 'M15 2v2', 'M2 15h2') + PLUS_BR],
       ['artboard-delete', 'lucide trash-2', TRASH],
+      ['artboard-swap-size', 'custom', R(3, 9, 12, 12, 1) + P('M13 4h4a3 3 0 0 1 3 3v3', 'm17.5 7.5 2.5 2.5 2.5-2.5')],
       ['artboard-duplicate', 'lucide copy', COPY],
       ['artboard-options', 'lucide settings-2', S2],
       ['artboard-portrait', 'lucide rectangle-vertical', R(6, 2, 12, 20, 2)],

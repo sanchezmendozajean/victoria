@@ -90,6 +90,8 @@ function ArtboardControls({ session, space }: { session: DocumentSession; space:
     session.run(addArtboard(space.id, next));
     setActive(space.id, next.id);
   };
+  // Swap width and height, keeping the center in place.
+  const swap = () => set({ x: board.x + (board.w - board.h) / 2, y: board.y + (board.h - board.w) / 2, w: board.h, h: board.w });
   const remove = () => {
     if (space.artboards.length <= 1) return;
     session.run(removeArtboard(space.id, board.id));
@@ -106,9 +108,10 @@ function ArtboardControls({ session, space }: { session: DocumentSession; space:
       <NumberInput label="Y" suffix={units} lengthUnit={units} value={ptToUnit(board.y, units)} onCommit={length('y')} testId="artboard-y" tooltip="Y" decimals={3} />
       <NumberInput label={t('measure.width')} suffix={units} lengthUnit={units} value={ptToUnit(board.w, units)} onCommit={length('w')} min={0.1} testId="artboard-w" tooltip={t('measure.width')} decimals={3} />
       <NumberInput label={t('measure.height')} suffix={units} lengthUnit={units} value={ptToUnit(board.h, units)} onCommit={length('h')} min={0.1} testId="artboard-h" tooltip={t('measure.height')} decimals={3} />
+      <BarButton icon="artboard-swap-size" tooltip={t('control.artboardSwapTip')} testId="artboard-swap" onClick={swap} />
       <BarSeparator />
-      <BarButton icon="artboard-new" label={t('control.artboardNew')} tooltip={t('control.artboardNewTip')} onClick={create} />
-      <BarButton icon="artboard-delete" label={t('control.artboardDelete')} tooltip={t('control.artboardDeleteTip')} onClick={remove} />
+      <BarButton icon="artboard-new" tooltip={t('control.artboardNewTip')} onClick={create} />
+      <BarButton icon="artboard-delete" tooltip={t('control.artboardDeleteTip')} onClick={remove} />
       <BarSeparator />
       <BarButton icon="artboard-move-art" tooltip={t('control.artboardMoveArt')} pressed={withArt} testId="artboard-move-art" onClick={() => setPrefs({ moveArtworkWithArtboard: !withArt })} />
     </>
