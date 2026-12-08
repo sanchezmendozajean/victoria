@@ -1,6 +1,6 @@
 import type { Draft } from 'immer';
-import { applyToPoint, invert, multiply } from '../model/matrix';
-import { locateLayer, locateNode, locateNodes, walkNodes } from '../model/queries';
+import { applyToPoint, IDENTITY as IDENTITY_MATRIX, invert, multiply } from '../model/matrix';
+import { isLayer, locateLayer, locateNode, locateNodes, walkNodes } from '../model/queries';
 import { frameOf, inParentSpace, parentMatricesOf, pathFrameOf } from '../geometry/world';
 import { shapeSubPaths } from '../geometry/shapes';
 import { deepClone } from '../model/deepClone';
@@ -236,6 +236,47 @@ export const moveNodesToLayer = (spaceId: string, ids: readonly string[], layerI
     if (!space || !layer) return;
     const moved = detach(space, ids);
     layer.children.splice(index ?? layer.children.length, 0, ...moved);
+  },
+});
+
+/** Matrix of a group in Space coordinates, walked on the draft (the frame caches may be stale while a command runs). */
+function groupWorld(children: readonly LayerChild[], id: string, parent: Matrix): { group: GroupNode | ClipGroupNode; world: Matrix } | null {
+  for (const child of children) {
+    if (isLayer(child)) {
+      const found = groupWorld(child.children, id, parent);
+      if (found) return found;
+      continue;
+    }
+    const world = multiply(parent, child.transform);
+    if (child.id === id) return child.type === 'group' || child.type === 'clipGroup' ? { group: child as GroupNode | ClipGroupNode, world } : null;
+    if (child.type === 'group' || child.type === 'clipGroup') {
+      const found = groupWorld(child.children, id, world);
+      if (found) return found;
+    }
+  }
+  return null;
+}
+
+/**
+ * Moves objects (placed in Space coordinates, e.g. just pasted) inside a group, on top of its content, keeping
+ * their look: the group's own transform is undone. A clipping group clips what is added (its mask stays first).
+ */
+export const moveNodesIntoGroup = (spaceId: string, ids: readonly string[], groupId: string): Command => ({
+  label: 'node.moveIntoGroup',
+  spaceId,
+  apply: (d) => {
+    const space = findSpace(d, spaceId);
+    if (!space) return;
+    let target: { group: GroupNode | ClipGroupNode; world: Matrix } | null = null;
+    for (const layer of space.layers) {
+      target = groupWorld(layer.children, groupId, IDENTITY_MATRIX);
+      if (target) break;
+    }
+    const inverse = target ? invert(target.world) : null;
+    if (!target || !inverse) return;
+    const moved = detach(space, ids);
+    const group = target.group as unknown as { children: DraftNode[] };
+    for (const node of moved) group.children.push({ ...node, transform: multiply(inverse, node.transform) } as DraftNode);
   },
 });
 

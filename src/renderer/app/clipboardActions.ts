@@ -1,7 +1,7 @@
 import { copyObjects, decodeClip, encodeClip, pasteCommand, selectOnly, type PasteMode } from '../../core';
 import { canvasApi } from '../canvas/api';
 import { deleteSelection, actionContext } from './selectionActions';
-import { placeImageFiles, targetLayerId } from './imageActions';
+import { intoIsolatedGroup, placeImageFiles, targetLayerId } from './imageActions';
 import { useUi } from './store';
 
 /** While text is being edited the hidden text input owns copy, cut and paste (the browser handles them). */
@@ -46,5 +46,5 @@ export async function pasteClipboard(mode: PasteMode): Promise<void> {
     selectedIds: c.ids,
     layerId,
   });
-  if (result) c.session.run(result.command, selectOnly(c.space.id, result.ids));
+  if (result) c.session.run(intoIsolatedGroup(c.space, result.command, result.ids), selectOnly(c.space.id, result.ids));
 }

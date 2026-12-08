@@ -4,7 +4,11 @@ import {
   importSvg,
   pasteCommand,
   type ImportedDrawing,
+  combineCommands,
   frameOf,
+  locateNode,
+  moveNodesIntoGroup,
+  type Command,
   locateLayer,
   naturalSize,
   placeImage,
@@ -34,6 +38,17 @@ export interface PickedImage {
 const baseName = (path: string) => path.split(/[\\/]/).pop() ?? path;
 
 /** Layer that receives a placed image: that of the selection, the one chosen in Layers, else the topmost free one. */
+/**
+ * While a group or clipping group is isolated, what is pasted or placed goes inside it (on top of its content,
+ * clipped by the mask when it is a clip group), like in Illustrator. Otherwise the command is returned as is.
+ */
+export function intoIsolatedGroup(space: Space, command: Command, ids: readonly string[]): Command {
+  const groupId = useUi.getState().isolation[space.id];
+  const group = groupId ? locateNode(space, groupId)?.node : undefined;
+  if (!groupId || (group?.type !== 'group' && group?.type !== 'clipGroup')) return command;
+  return combineCommands(command.label, [command, moveNodesIntoGroup(space.id, ids, groupId)]);
+}
+
 export function targetLayerId(space: Space, session: DocumentSession): string | null {
   const selected = session.selection.spaceId === space.id ? session.selection.ids[0] : undefined;
   const frame = selected ? frameOf(space, selected) : null;
@@ -104,7 +119,7 @@ export async function placeImageFiles(files: readonly PickedImage[], at?: Vec2):
         layerId,
       });
       if (pasted) {
-        c.session.run(pasted.command, selectOnly(c.space.id, [...placed, ...pasted.ids]));
+        c.session.run(intoIsolatedGroup(c.space, pasted.command, pasted.ids), selectOnly(c.space.id, [...placed, ...pasted.ids]));
         placed.push(...pasted.ids);
       }
       for (const code of read.codes) skipped.add(t(`import.warn.${code}` as TranslationKey));
@@ -121,7 +136,7 @@ export async function placeImageFiles(files: readonly PickedImage[], at?: Vec2):
     const linked = getPreferences().placeLinked && !!file.path;
     const node = linked ? { ...bare, embedded: false, linkedPath: file.path } : bare;
     c.session.run(
-      placeImage(c.space.id, layerId, node, { width: added.info.width, height: added.info.height, format: added.info.format }),
+      intoIsolatedGroup(c.space, placeImage(c.space.id, layerId, node, { width: added.info.width, height: added.info.height, format: added.info.format }), [node.id]),
       selectOnly(c.space.id, [...placed, node.id]),
     );
     placed.push(node.id);

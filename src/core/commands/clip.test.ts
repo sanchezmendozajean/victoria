@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { addNode, createClipGroup, createDocument, createRect, DocumentSession, getActiveSpace, groupNodes, sequentialIds, translation, ungroupNode, type ClipGroupNode } from '..';
+import { addNode, createClipGroup, createDocument, createRect, DocumentSession, getActiveSpace, groupNodes, moveNodesIntoGroup, sequentialIds, translation, ungroupNode, type ClipGroupNode } from '..';
 
 function setup() {
   const ids = sequentialIds('c');
@@ -43,5 +43,22 @@ describe('clipping groups', () => {
     const kids = space().layers[0]!.children as Array<{ id: string; transform: number[] }>;
     expect(kids).toHaveLength(2);
     expect(kids.every((k) => k.transform[5] === 7)).toBe(true);
+  });
+
+  it('moving a pasted object into a group undoes the group transform and keeps the mask first', () => {
+    const { ids, session, space, add } = setup();
+    const a = add(0);
+    const b = add(50);
+    const clip = createClipGroup(ids, []);
+    clip.transform = translation(5, 7);
+    session.run(groupNodes(space().id, [a.id, b.id], clip));
+    const pasted = add(100);
+    session.run(moveNodesIntoGroup(space().id, [pasted.id], clip.id));
+    const layer = space().layers[0]!;
+    expect(layer.children).toHaveLength(1);
+    const group = layer.children[0] as ClipGroupNode;
+    expect(group.children.map((n) => n.id)).toEqual([b.id, a.id, pasted.id]);
+    // Same place in the Space: 5 + (100 - 5) = 100, 7 + (0 - 7) = 0.
+    expect(group.children[2]!.transform.slice(4)).toEqual([95, -7]);
   });
 });
