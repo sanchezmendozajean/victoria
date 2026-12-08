@@ -1,8 +1,10 @@
 import { app, BrowserWindow, screen, session } from 'electron';
 import path from 'node:path';
 import { autoUpdater } from 'electron-updater';
-import type { OverlayColors, PlatformInfo, WindowChrome } from '../shared/ipc';
+import type { OpenedFile, OverlayColors, PlatformInfo, WindowChrome } from '../shared/ipc';
 import { IPC } from '../shared/ipc';
+import { openByPath } from './files';
+import { documentArgs } from './launchArgs';
 import { broadcastWindowState, registerIpc } from './ipc';
 import { installApplicationMenu } from './menu';
 import { getPlatform } from './platform';
@@ -132,10 +134,39 @@ function hardenSession(): void {
   });
 }
 
+// Documents the system asks to open (double click on a .vict). Until the renderer listens they wait here.
+let pendingOpen: string[] = documentArgs(process.argv.slice(1), process.cwd());
+let rendererListening = false;
+
+async function takePendingOpen(): Promise<OpenedFile[]> {
+  rendererListening = true;
+  const wanted = pendingOpen;
+  pendingOpen = [];
+  return (await Promise.all(wanted.map((file) => openByPath(file)))).filter((f): f is OpenedFile => f !== null);
+}
+
+async function deliverOpen(list: string[]): Promise<void> {
+  if (!rendererListening) {
+    pendingOpen = [...pendingOpen, ...list.filter((f) => !pendingOpen.includes(f))];
+    return;
+  }
+  for (const file of list) {
+    const opened = await openByPath(file);
+    if (opened && mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send(IPC.externalOpen, opened);
+  }
+}
+
+// macOS passes the file through this event instead of the command line.
+app.on('open-file', (event, file) => {
+  event.preventDefault();
+  void deliverOpen(documentArgs([file], process.cwd()));
+});
+
 if (!app.requestSingleInstanceLock()) {
   app.quit();
 } else {
-  app.on('second-instance', () => {
+  app.on('second-instance', (_event, argv, workingDirectory) => {
+    void deliverOpen(documentArgs(argv.slice(1), workingDirectory));
     if (!mainWindow) return;
     if (mainWindow.isMinimized()) mainWindow.restore();
     mainWindow.focus();
@@ -152,7 +183,7 @@ if (!app.requestSingleInstanceLock()) {
       ...(process.env.XDG_CURRENT_DESKTOP ? { desktop: process.env.XDG_CURRENT_DESKTOP } : {}),
       testing: !app.isPackaged && !!process.env.VICTORIA_USER_DATA,
     };
-    registerIpc({ platform, info, updater, getWindow: () => mainWindow });
+    registerIpc({ platform, info, updater, getWindow: () => mainWindow, takePendingOpen });
     mainWindow = createWindow();
 
     app.on('activate', () => {

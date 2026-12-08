@@ -4,6 +4,7 @@ import { mkdir, readdir, readFile, rename, stat, unlink, writeFile } from 'node:
 import path from 'node:path';
 import type { AutosaveEntry, DialogLabels, ExportFile, ExportSaveRequest, ExportWriteResult, OpenedFile, RecentFile, SaveRequest, SaveResult } from '../shared/ipc';
 import { unzipSync } from 'fflate';
+import { isDocumentPath } from './launchArgs';
 import { existingDir, loadLastDir, saveLastDir } from './lastDir';
 import { pushRecent, sanitizeRecent } from './recentList';
 
@@ -136,7 +137,23 @@ export async function openFile(win: BrowserWindow, labels: unknown): Promise<Ope
   return { path: file, bytes: new Uint8Array(await readFile(file)) };
 }
 
-const IMAGE_EXTENSIONS = ['png', 'jpg', 'jpeg', 'webp', 'svg', 'pdf'];
+/** Opens a document named by the system (file association, command line) or dropped on the window. Anything else is refused. */
+export async function openByPath(file: unknown): Promise<OpenedFile | null> {
+  if (typeof file !== 'string' || !isDocumentPath(file)) return null;
+  try {
+    const info = await stat(file);
+    if (!info.isFile() || info.size > MAX_FILE_BYTES) return null;
+    const bytes = new Uint8Array(await readFile(file));
+    granted.add(file);
+    await rememberRecent(file);
+    await rememberDir(path.dirname(file));
+    return { path: file, bytes };
+  } catch {
+    return null;
+  }
+}
+
+const IMAGE_EXTENSIONS =['png', 'jpg', 'jpeg', 'webp', 'svg', 'pdf'];
 const MAX_IMAGE_BYTES = 512 * 1024 * 1024;
 
 /** Several images at once; paths are not granted for saving (they are only read). */

@@ -1,5 +1,5 @@
 import { clipboard, ClipboardItem, ipcMain, type BrowserWindow, type IpcMainEvent, type IpcMainInvokeEvent } from 'electron';
-import { IPC, type ClipboardContents, type ExportSaveRequest, type PrintOutcome, type PrintRequest, type OverlayColors, type PlatformInfo, type SaveRequest, type WindowState } from '../shared/ipc';
+import { IPC, type ClipboardContents, type ExportSaveRequest, type OpenedFile, type PrintOutcome, type PrintRequest, type OverlayColors, type PlatformInfo, type SaveRequest, type WindowState } from '../shared/ipc';
 import * as files from './files';
 import { cachedFonts, readListedFont } from './fonts';
 import type { Platform } from './platform';
@@ -23,6 +23,8 @@ export interface IpcContext {
   info: PlatformInfo;
   updater: Updater;
   getWindow(): BrowserWindow | null;
+  /** Files the system asked to open before the renderer was listening; the renderer calls this once it is. */
+  takePendingOpen(): Promise<OpenedFile[]>;
 }
 
 /** Handlers only answer the app window; any other sender is ignored. */
@@ -60,6 +62,8 @@ export function registerIpc(ctx: IpcContext): void {
     return win ? files.openImages(win, labels) : [];
   });
   ipcMain.handle(IPC.readLinkedImage, async (event, file: unknown) => (fromAppWindow(event) ? files.readLinkedImage(file) : null));
+  ipcMain.handle(IPC.openPath, async (event, file: unknown) => (fromAppWindow(event) ? files.openByPath(file) : null));
+  ipcMain.handle(IPC.takePendingOpen, async (event) => (fromAppWindow(event) ? ctx.takePendingOpen() : []));
   ipcMain.handle(IPC.recentList, async (event) => (fromAppWindow(event) ? files.listRecent() : []));
   ipcMain.handle(IPC.recentThumbnail, async (event, file: unknown) => (fromAppWindow(event) ? files.recentThumbnail(file) : null));
   ipcMain.handle(IPC.recentOpen, async (event, file: unknown) => (fromAppWindow(event) ? files.openRecent(file) : null));

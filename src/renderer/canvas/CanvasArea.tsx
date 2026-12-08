@@ -188,7 +188,8 @@ export function CanvasArea() {
         event.dataTransfer.dropEffect = 'copy';
       }}
       onDrop={(event) => {
-        const dropped = Array.from(event.dataTransfer.files);
+        // Document files (.vict, .eps, .ai) open as tabs: the window-level drop handler takes them.
+        const dropped = Array.from(event.dataTransfer.files).filter((file) => !/\.(vict|eps|epsf|ai)$/i.test(file.name));
         if (dropped.length === 0) return;
         event.preventDefault();
         const at = controllerRef.current?.docAtClient(event.clientX, event.clientY);

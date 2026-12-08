@@ -26,7 +26,26 @@ async function start(): Promise<void> {
       else await manager.discardRecoverable(entry.docId);
     }
   }
+  // Files the system asked to open at launch (double click on a .vict) win over the blank first document.
+  for (const file of await window.victoria.takePendingOpen()) await manager.openOpened(file);
   if (manager.documents.length === 0 && !getPreferences().startScreen) manager.newDocument();
+}
+
+/** Document extensions a drop opens as a tab (the canvas leaves these to this handler and places only pictures). */
+const DOCUMENT_DROP = /\.(vict|eps|epsf|ai)$/i;
+const hasFiles = (event: DragEvent) => !!event.dataTransfer?.types.includes('Files');
+
+/** Window-level drop: a document file dropped on the start screen, the tabs or any other panel opens as a tab. */
+function onDragOver(event: DragEvent): void {
+  if (hasFiles(event)) event.preventDefault(); // also keeps Chromium from navigating to the dropped file
+}
+function onDrop(event: DragEvent): void {
+  if (!hasFiles(event)) return;
+  event.preventDefault();
+  for (const file of Array.from(event.dataTransfer?.files ?? [])) {
+    const path = window.victoria.pathForFile(file);
+    if (path && DOCUMENT_DROP.test(path)) void manager.openPath(path);
+  }
 }
 
 export function useDocumentLifecycle(): void {
@@ -36,6 +55,9 @@ export function useDocumentLifecycle(): void {
       void start();
     }
     const timer = window.setInterval(() => void manager.tickAutosave(), AUTOSAVE_TICK_MS);
+    window.addEventListener('dragover', onDragOver);
+    window.addEventListener('drop', onDrop);
+    const offExternal = window.victoria.onOpenExternal((file) => void manager.openOpened(file));
     const offClose = window.victoria.onBeforeClose(async () => {
       // End-to-end runs close the app with unsaved documents and nobody to answer.
       if (!useUi.getState().platform.testing && !(await manager.confirmExit())) return false;
@@ -45,6 +67,9 @@ export function useDocumentLifecycle(): void {
     return () => {
       window.clearInterval(timer);
       offClose();
+      offExternal();
+      window.removeEventListener('dragover', onDragOver);
+      window.removeEventListener('drop', onDrop);
     };
   }, []);
 }

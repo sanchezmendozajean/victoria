@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.0.1 — Abrir archivos desde el sistema
+- **Doble clic en un `.vict`** (asociación de archivos) abre el documento en Victoria, también cuando ya está en ejecución (se añade como pestaña).
+- **Arrastrar y soltar**: un `.vict`, `.eps` o `.ai` soltado en la bienvenida, las pestañas o cualquier panel se abre como pestaña; el lienzo sigue colocando solo imágenes.
+
 ## 1.0.0 — Primera versión mayor
 - **Texto distorsionado editable**: la distorsión libre y la perspectiva convierten el texto en un grupo que recuerda su origen y se edita desde un diálogo; «Quitar distorsión» devuelve el texto vivo.
 - **Arreglo de cuadrados al abrir archivos**: el resultado de los modificadores calculado mientras cargaban las fuentes ya no se queda guardado.

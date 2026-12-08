@@ -168,6 +168,9 @@ export const IPC = {
   setOverlayColors: 'window:set-overlay-colors',
   openFile: 'file:open',
   openImages: 'file:open-images',
+  openPath: 'file:open-path',
+  takePendingOpen: 'app:take-pending-open',
+  externalOpen: 'app:external-open',
   recentList: 'file:recent-list',
   recentOpen: 'file:recent-open',
   recentThumbnail: 'file:recent-thumbnail',
@@ -209,6 +212,12 @@ export interface VictoriaApi {
   openFile(labels: DialogLabels): Promise<OpenedFile | null>;
   /** Dialog to pick one or more PNG, JPEG or WebP files (Archivo › Colocar). Empty if the user cancels. */
   openImages(labels: DialogLabels): Promise<OpenedFile[]>;
+  /** Opens a document file by path (a file dropped on the window); null when it is not a readable document. */
+  openPath(path: string): Promise<OpenedFile | null>;
+  /** Documents the system asked to open at launch (file association). Clears the list and starts live delivery. */
+  takePendingOpen(): Promise<OpenedFile[]>;
+  /** Documents the system asks to open while Victoria is running. Returns an unsubscribe function. */
+  onOpenExternal(listener: (file: OpenedFile) => void): () => void;
   /** Documents opened or saved before that still exist, newest first. */
   listRecentFiles(): Promise<RecentFile[]>;
   /** Opens one of the listed documents; null when it is not on the list any more or cannot be read. */

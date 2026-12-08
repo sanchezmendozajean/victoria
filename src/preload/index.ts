@@ -1,5 +1,5 @@
 import { contextBridge, ipcRenderer, webUtils } from 'electron';
-import { IPC, type UpdateState, type VictoriaApi, type WindowState } from '../shared/ipc';
+import { IPC, type OpenedFile, type UpdateState, type VictoriaApi, type WindowState } from '../shared/ipc';
 
 // Only named functions cross the bridge; never expose ipcRenderer itself.
 const api: VictoriaApi = {
@@ -15,6 +15,13 @@ const api: VictoriaApi = {
   setOverlayColors: (colors) => ipcRenderer.send(IPC.setOverlayColors, colors),
   openFile: (labels) => ipcRenderer.invoke(IPC.openFile, labels),
   openImages: (labels) => ipcRenderer.invoke(IPC.openImages, labels),
+  openPath: (file) => ipcRenderer.invoke(IPC.openPath, file),
+  takePendingOpen: () => ipcRenderer.invoke(IPC.takePendingOpen),
+  onOpenExternal: (listener) => {
+    const handler = (_event: Electron.IpcRendererEvent, file: OpenedFile) => listener(file);
+    ipcRenderer.on(IPC.externalOpen, handler);
+    return () => ipcRenderer.removeListener(IPC.externalOpen, handler);
+  },
   listRecentFiles: () => ipcRenderer.invoke(IPC.recentList),
   openRecentFile: (file) => ipcRenderer.invoke(IPC.recentOpen, file),
   pathForFile: (file) => {

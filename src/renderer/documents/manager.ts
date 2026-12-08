@@ -39,6 +39,8 @@ export interface FilesPort {
   autosaveRead(docId: string): Promise<Uint8Array | null>;
   /** The file a linked image points at (null when it cannot be read). */
   readLinkedImage?(path: string): Promise<Uint8Array | null>;
+  /** A document file by path (dropped on the window). */
+  openPath?(path: string): Promise<OpenedFile | null>;
   /** A document of the recent list. */
   openRecent?(path: string): Promise<OpenedFile | null>;
   /** Shows a saved document in the system file manager. */
@@ -246,6 +248,18 @@ export class DocumentManager {
   /** Opens a document from the recent list (the start screen). */
   async openRecent(file: string): Promise<OpenDocument | null> {
     const picked = await this.deps.files.openRecent?.(file).catch(() => null);
+    if (!picked) return this.fail(this.deps.names.openFailed(file));
+    return this.openPicked(picked);
+  }
+
+  /** Opens a file the system handed over (file association) or that was dropped on the window. */
+  openOpened(picked: OpenedFile): Promise<OpenDocument | null> {
+    return this.openPicked(picked);
+  }
+
+  /** Opens a document by path (a dropped file). */
+  async openPath(file: string): Promise<OpenDocument | null> {
+    const picked = await this.deps.files.openPath?.(file).catch(() => null);
     if (!picked) return this.fail(this.deps.names.openFailed(file));
     return this.openPicked(picked);
   }

@@ -41,6 +41,7 @@ export const manager = new DocumentManager({
     autosaveList: () => window.victoria.autosaveList(),
     autosaveRead: (id) => window.victoria.autosaveRead(id),
     readLinkedImage: (file) => window.victoria.readLinkedImage(file),
+    openPath: (file) => window.victoria.openPath(file),
     openRecent: (file) => window.victoria.openRecentFile(file),
     showInFolder: (file) => window.victoria.showInFolder(file),
   },
