@@ -6,6 +6,14 @@ const MAX_PAGES = 500;
 const MAX_BYTES = 512 * 1024 * 1024;
 /** pt → micrometres, the unit Electron wants for a page size. */
 export const microns = (pt: number): number => Math.round((pt / 72) * 25400);
+/**
+ * The sheet as Chromium wants it: a paper size is always given upright (short side first) and a wider-than-tall page
+ * is asked for with `landscape`. Given as width > height the driver keeps the upright sheet and crops the page.
+ */
+export function sheetOf(run: { w: number; h: number }): { landscape: boolean; width: number; height: number } {
+  const landscape = run.w > run.h;
+  return { landscape, width: microns(Math.min(run.w, run.h)), height: microns(Math.max(run.w, run.h)) };
+}
 const MIN_SIDE = 36;
 const MAX_SIDE = 14400;
 

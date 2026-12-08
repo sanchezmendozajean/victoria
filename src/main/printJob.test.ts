@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { microns, pagesHtml, printSteps, runsOf, validateJob } from './printJob';
+import { microns, pagesHtml, printSteps, runsOf, sheetOf, validateJob } from './printJob';
 
 const A4 = { w: 595.28, h: 841.89 };
 const job = { pages: ['<svg/>', '<svg/>'], sizes: [A4, A4], printer: null, copies: 1, collate: true, color: true, title: 'Doc' };
@@ -91,5 +91,12 @@ describe('microns', () => {
     expect(Math.abs(microns(595.28) - 210000)).toBeLessThan(5);
     expect(Math.abs(microns(841.89) - 297000)).toBeLessThan(5);
     expect(microns(72)).toBe(25400);
+  });
+});
+
+describe('sheetOf', () => {
+  it('asks for a wider-than-tall page as landscape on an upright sheet', () => {
+    expect(sheetOf({ w: 841.89, h: 595.28 })).toEqual({ landscape: true, width: microns(595.28), height: microns(841.89) });
+    expect(sheetOf(A4)).toEqual({ landscape: false, width: microns(595.28), height: microns(841.89) });
   });
 });

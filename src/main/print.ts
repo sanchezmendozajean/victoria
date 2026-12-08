@@ -3,7 +3,7 @@ import { execFile } from 'node:child_process';
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import type { PrintJob } from './platform/types';
-import { microns, pagesHtml, printSteps, runsOf, validateJob } from './printJob';
+import { pagesHtml, sheetOf, printSteps, runsOf, validateJob } from './printJob';
 
 // Printing (specs/08 · Imprimir). Every page is an SVG at its real size (1 SVG unit = 1 pt = 1/72 in) shown by a
 // hidden Chromium window whose `@page` is the paper, with no margins: what Chromium sends to the printer is vector
@@ -49,6 +49,7 @@ export async function printJob(job: PrintJob, options: PrintOptions = {}): Promi
     for (const step of printSteps(runsOf(job.sizes), job.copies, job.collate)) {
       const { run } = step;
       const win = await show(run.from, run.to);
+      const sheet = sheetOf(run);
       const failure = await new Promise<string | null>((resolve) => {
         win.webContents.print(
           {
@@ -59,7 +60,8 @@ export async function printJob(job: PrintJob, options: PrintOptions = {}): Promi
             collate: step.collate,
             color: job.color,
             margins: { marginType: 'none' },
-            pageSize: { width: microns(run.w), height: microns(run.h) },
+            landscape: sheet.landscape,
+            pageSize: { width: sheet.width, height: sheet.height },
           },
           (success, reason) => resolve(success ? null : reason || 'print failed'),
         );
