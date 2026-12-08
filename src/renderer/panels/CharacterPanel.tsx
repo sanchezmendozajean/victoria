@@ -57,9 +57,15 @@ export function CharacterPanel() {
   const set = (patch: Partial<TextStyle>) => applyCharacter(patch);
   const hasTarget = selectedTextIds().length > 0 || useUi.getState().textEditing !== null;
 
+  // Without a text to edit only the hint is shown.
+  if (!hasTarget)
+    return (
+      <div className="vc-panelbody" data-testid="character-panel">
+        <p className="vc-phint vc-phint--padded">{t('text.noText')}</p>
+      </div>
+    );
   return (
     <div className="vc-panelbody" data-testid="character-panel">
-      {!hasTarget && <p className="vc-phint">{t('text.noText')}</p>}
       <Section title={t('text.characterSection')}>
         <Row>
           <FontPicker

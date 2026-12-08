@@ -46,9 +46,15 @@ export function ParagraphPanel() {
 
   const align = paragraphField('align');
   const hyphenate = paragraphField('hyphenate');
+  // Without a text to edit only the hint is shown.
+  if (!hasTarget)
+    return (
+      <div className="vc-panelbody" data-testid="paragraph-panel">
+        <p className="vc-phint vc-phint--padded">{t('text.noText')}</p>
+      </div>
+    );
   return (
     <div className="vc-panelbody" data-testid="paragraph-panel">
-      {!hasTarget && <p className="vc-phint">{t('text.noText')}</p>}
       <Section title={t('text.paragraphSection')}>
         <Row>
           <IconChoice
