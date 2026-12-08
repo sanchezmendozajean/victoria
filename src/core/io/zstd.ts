@@ -29,16 +29,22 @@ class BackBits {
   peek(n: number): number {
     if (n === 0) return 0;
     const lo = this.pos - n;
-    const byte = Math.floor(lo / 8);
-    const off = lo - byte * 8;
-    let v = 0;
-    let mul = 1;
-    for (let k = 0; k < 6; k++) {
-      const at = byte + k;
-      v += (at >= 0 && this.start + at < this.end ? (this.d[this.start + at] as number) : 0) * mul;
-      mul *= 256;
+    const byte = lo >> 3; // arithmetic shift: floors for negative positions too
+    const off = lo & 7;
+    const d = this.d;
+    const base = this.start + byte;
+    let low: number;
+    let high: number;
+    if (byte >= 0 && base + 4 < this.end) {
+      low = ((d[base] as number) | ((d[base + 1] as number) << 8) | ((d[base + 2] as number) << 16) | ((d[base + 3] as number) << 24)) >>> 0;
+      high = d[base + 4] as number;
+    } else {
+      const at = (k: number) => (byte + k >= 0 && this.start + byte + k < this.end ? (d[this.start + byte + k] as number) : 0);
+      low = (at(0) | (at(1) << 8) | (at(2) << 16) | (at(3) << 24)) >>> 0;
+      high = at(4);
     }
-    return Math.floor(v / 2 ** off) % 2 ** n;
+    const v = off === 0 ? low : ((low >>> off) | (high << (32 - off))) >>> 0;
+    return n === 32 ? v : (v & ((1 << n) - 1)) >>> 0;
   }
 
   skip(n: number): void {
@@ -429,11 +435,13 @@ export function zstdDecompress(input: Uint8Array, maxSize = 1 << 29): Uint8Array
         }
         if (offset <= 0 || lit + litLen > literals.length) fail('corrupt sequence');
         grow(litLen + matchLen);
-        out.set(literals.subarray(lit, lit + litLen), n);
+        if (litLen < 32) for (let k = 0; k < litLen; k++) out[n + k] = literals[lit + k] as number;
+        else out.set(literals.subarray(lit, lit + litLen), n);
         n += litLen;
         lit += litLen;
         if (offset > n - frameStart) fail('offset beyond the start of the frame');
-        for (let k = 0; k < matchLen; k++) out[n + k] = out[n + k - offset] as number;
+        if (offset >= matchLen && matchLen >= 32) out.copyWithin(n, n - offset, n - offset + matchLen);
+        else for (let k = 0; k < matchLen; k++) out[n + k] = out[n + k - offset] as number;
         n += matchLen;
       }
       const tail = literals.length - lit;

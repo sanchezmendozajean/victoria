@@ -62,9 +62,10 @@ const MAX_NODES = 200_000;
 // ── Text decoding ──
 
 function latin1(bytes: Uint8Array): string {
-  let out = '';
-  for (let i = 0; i < bytes.length; i += 8192) out += String.fromCharCode(...bytes.subarray(i, i + 8192));
-  return out;
+  // Chunks are joined once: appending to one string a chunk at a time takes seconds on a 100 MB file.
+  const parts: string[] = [];
+  for (let i = 0; i < bytes.length; i += 32768) parts.push(String.fromCharCode.apply(null, bytes.subarray(i, i + 32768) as unknown as number[]));
+  return parts.join('');
 }
 
 const XMP_UNIT_PT: Record<string, number> = { points: 1, pixels: 1, inches: 72, centimeters: 72 / 2.54, millimeters: 72 / 25.4, picas: 12 };
@@ -160,8 +161,8 @@ function illustratorArtboard(text: string): IllustratorBoard | null {
       .map((l) => (l.startsWith('%') ? l.slice(1) : l))
       .join('');
     const stop = joined.indexOf('~>');
-    const packed = ascii85(stop < 0 ? joined : joined.slice(0, stop));
-    const native = latin1(zstdDecompress(Uint8Array.from(packed, (c) => c.charCodeAt(0))));
+    // The native data holds ASCII operators and is over 100 MB with images: the built-in decoder is far faster than latin1().
+    const native = new TextDecoder('latin1').decode(zstdDecompress(ascii85Bytes(stop < 0 ? joined : joined.slice(0, stop))));
     const box = /^%%HiResBoundingBox:\s*(\S+)\s+(\S+)\s+(\S+)\s+(\S+)/m.exec(native);
     const point = (n: 1 | 2) => new RegExp(`([-+\\d.eE]+) ([-+\\d.eE]+) /RealPointRelToROrigin\\s*%_\\s*\\(PositionPoint${n}\\)`).exec(native);
     const p1 = point(1);
@@ -229,6 +230,9 @@ function stripIllustrator(text: string, warnings: EpsWarning[]): string {
     }
     text = out + text.slice(at);
   };
+  // Raster data (Illustrator embeds placed images as ASCII85 between these markers, often tens of MB): images are not
+  // imported, and tokenizing it would take minutes and fill the warnings with garbage.
+  cut('%%BeginBinary', '%%EndBinary', 'image', true);
   cut('%%BeginProlog', '%%EndProlog');
   cut('%ADOBeginClientInjection', '%ADOEndClientInjection', undefined, true);
   if (agmFile) {
@@ -247,29 +251,35 @@ function stripIllustrator(text: string, warnings: EpsWarning[]): string {
 
 // ── Tokenizer ──
 
-/** Decodes ASCII85 text into a binary (latin-1) string. */
-function ascii85(data: string): string {
-  let out = '';
-  let group: number[] = [];
-  const flush = (count: number) => {
-    let v = 0;
-    for (let k = 0; k < 5; k++) v = v * 85 + (group[k] ?? 84);
-    for (let k = 0; k < count - 1; k++) out += String.fromCharCode(Math.floor(v / 256 ** (3 - k)) % 256);
-    group = [];
+/** Decodes ASCII85 text into bytes (anything outside the alphabet, such as whitespace, is skipped). */
+function ascii85Bytes(data: string): Uint8Array {
+  const out = new Uint8Array(Math.ceil(data.length / 5) * 4 + 4);
+  let n = 0;
+  let v = 0;
+  let count = 0;
+  const flush = (size: number) => {
+    for (let k = count; k < 5; k++) v = v * 85 + 84;
+    for (let k = 0; k < size - 1; k++) out[n++] = Math.floor(v / 256 ** (3 - k)) % 256;
+    v = 0;
+    count = 0;
   };
-  for (const ch of data) {
-    if (ch === 'z' && group.length === 0) {
-      out += '\0\0\0\0';
+  for (let i = 0; i < data.length; i++) {
+    const c = data.charCodeAt(i);
+    if (c === 122 && count === 0) {
+      n += 4; // 'z' is four zero bytes
       continue;
     }
-    const code = ch.charCodeAt(0) - 33;
-    if (code < 0 || code > 84) continue; // whitespace and anything that is not part of the alphabet
-    group.push(code);
-    if (group.length === 5) flush(5);
+    const code = c - 33;
+    if (code < 0 || code > 84) continue;
+    v = v * 85 + code;
+    if (++count === 5) flush(5);
   }
-  if (group.length > 1) flush(group.length);
-  return out;
+  if (count > 1) flush(count);
+  return out.subarray(0, n);
 }
+
+/** Decodes ASCII85 text into a binary (latin-1) string. */
+const ascii85 = (data: string): string => latin1(ascii85Bytes(data));
 
 const WS = new Set([' ', '\t', '\n', '\r', '\f', '\0']);
 const DELIM = new Set(['(', ')', '<', '>', '[', ']', '{', '}', '/', '%']);
