@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.0.0 — Primera versión mayor
+- **Texto distorsionado editable**: la distorsión libre y la perspectiva convierten el texto en un grupo que recuerda su origen y se edita desde un diálogo; «Quitar distorsión» devuelve el texto vivo.
+- **Arreglo de cuadrados al abrir archivos**: el resultado de los modificadores calculado mientras cargaban las fuentes ya no se queda guardado.
+- **Mesas de trabajo**: Nueva y Eliminar pasan a íconos y se añade «Invertir alto y ancho» junto a las medidas.
+- **Paneles**: Carácter y Párrafo muestran solo la indicación cuando no hay texto; la columna de paneles arranca bajo la barra de título.
+- **Pantalla de inicio**: combo de Unidades recordado entre sesiones; los documentos nuevos nacen con esa unidad.
+- **Modo aislado**: lo pegado o colocado dentro de un grupo (o recorte) aislado entra en él.
+- Además: aislar muestra solo los objetos aislados, orientación de impresión horizontal, decimales con punto y Enter acepta diálogos, apertura de EPS grandes unas 5 veces más rápida.
+
 ## 0.3.3 — Arreglo del CI
 - La comprobación de tipos del CI vuelve a pasar: las pruebas de `core` que usan APIs de Node (`Buffer`, `node:zlib`) ya no entran en la configuración web, y una prueba del selector de color estrecha el tipo antes de leer `appearance`.
 
