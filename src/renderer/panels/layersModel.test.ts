@@ -21,6 +21,22 @@ function setup() {
   return { ids, session, space, base, top, sub, r1, r2, r3 };
 }
 
+describe('buildRows in isolation', () => {
+  it('lists only the isolated object and what it holds', () => {
+    const { ids, session, space, base, r1 } = setup();
+    const inner = createRect(ids, 5, 5);
+    const group = createGroup(ids, [inner]);
+    session.run(addNode(space().id, base.id, group));
+    const rows = buildRows(space(), new Set(), new Set(), group.id);
+    expect(rows.map((r) => r.id)).toEqual([group.id, inner.id]);
+    expect(rows[0]).toMatchObject({ depth: 0, expanded: true, inGroup: false });
+    expect(rows[1]).toMatchObject({ depth: 1, inGroup: true });
+    // A single path isolated shows just itself; an unknown id falls back to the full tree.
+    expect(buildRows(space(), new Set(), new Set(), r1.id).map((r) => r.id)).toEqual([r1.id]);
+    expect(buildRows(space(), new Set(), new Set(), 'nope').length).toBeGreaterThan(3);
+  });
+});
+
 describe('buildRows', () => {
   it('lists the top of the stack first, layers open, groups closed', () => {
     const { space, base, top, sub, r1, r2, r3 } = setup();

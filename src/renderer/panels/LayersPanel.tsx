@@ -50,7 +50,8 @@ export function LayersPanel() {
   const dragging = useRef<{ kind: 'layer' | 'node'; ids: string[] } | null>(null);
 
   const space = ctx?.space;
-  const rows = useMemo(() => (space ? buildRows(space, collapsed, expanded) : []), [space, collapsed, expanded]);
+  const isolatedId = useUi((s) => (space ? (s.isolation[space.id] ?? null) : null));
+  const rows = useMemo(() => (space ? buildRows(space, collapsed, expanded, isolatedId) : []), [space, collapsed, expanded, isolatedId]);
 
   // Locate: scroll the (virtualised) list so that a row is visible.
   const scrollToRow = (id: string) => {

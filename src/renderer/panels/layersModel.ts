@@ -19,8 +19,11 @@ export interface LayerRow {
  * Rows of the tree in the order Illustrator shows them: top of the stack first (the last child of each
  * container is drawn on top). Layers are open unless collapsed; groups are closed unless expanded.
  */
-export function buildRows(space: Space, collapsed: ReadonlySet<string>, expanded: ReadonlySet<string>): LayerRow[] {
+export function buildRows(space: Space, collapsed: ReadonlySet<string>, expanded: ReadonlySet<string>, isolatedId: string | null = null): LayerRow[] {
   const rows: LayerRow[] = [];
+  // In isolation only the isolated object and what it holds are listed (as in Illustrator), open from the start.
+  const isolated = isolatedId ? locateNode(space, isolatedId) : null;
+  if (isolated) return isolatedRows(isolated, new Set(expanded).add(isolated.node.id));
   const visitNode = (node: Node, depth: number, layerId: string, inGroup: boolean) => {
     const kids = node.type === 'group' || node.type === 'clipGroup' ? node.children : null;
     const open = !!kids && expanded.has(node.id);
@@ -38,6 +41,18 @@ export function buildRows(space: Space, collapsed: ReadonlySet<string>, expanded
     }
   };
   for (let i = space.layers.length - 1; i >= 0; i--) visitLayer(space.layers[i] as Layer, 0, null);
+  return rows;
+}
+
+function isolatedRows(found: NonNullable<ReturnType<typeof locateNode>>, expanded: ReadonlySet<string>): LayerRow[] {
+  const rows: LayerRow[] = [];
+  const visit = (node: Node, depth: number, inGroup: boolean) => {
+    const kids = node.type === 'group' || node.type === 'clipGroup' ? node.children : null;
+    const open = !!kids && expanded.has(node.id);
+    rows.push({ id: node.id, kind: 'node', depth, node, parentLayerId: found.layer.id, inGroup, expandable: !!kids && kids.length > 0, expanded: open });
+    if (kids && open) for (let i = kids.length - 1; i >= 0; i--) visit(kids[i] as Node, depth + 1, true);
+  };
+  visit(found.node, 0, found.siblings !== found.layer.children);
   return rows;
 }
 
