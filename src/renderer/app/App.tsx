@@ -41,9 +41,9 @@ export function App() {
       <div className="vc-app__body">
         <Toolbar />
         <div className="vc-app__column">
-          <ControlBar />
           <div className="vc-app__middle">
             <div className="vc-app__work">
+              <ControlBar />
               {hasDocuments ? (
                 <>
                   <DocBar />

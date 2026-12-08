@@ -8,7 +8,7 @@
   color: var(--text);
   font-family: var(--font-ui);
 }
-/* The tool bar starts right under the title bar; the control bar sits to its right. */
+/* The tool bar starts right under the title bar; the control bar sits above the work area, and the panel dock runs from the title bar down. */
 .vc-app__body {
   display: flex;
   flex: 1;
