@@ -1,6 +1,7 @@
 import { shapeOperation, type BooleanShape } from '../geometry/booleans';
 import { geometryBounds, nodeGeometry, setRenderOverride, type NodeGeometry } from '../geometry/geometry';
 import { applyToPoint, multiply } from '../model/matrix';
+import { fontEpoch } from '../text/font';
 import type { Matrix, ModifierInstance, Node } from '../model/types';
 import { getModifier } from './registry';
 import type { AppearanceEffect, Geometry, ModifierContext, Params } from './types';
@@ -38,7 +39,18 @@ export interface Evaluated {
   groupAsShape: boolean;
 }
 
-const cache = new WeakMap<Node, Evaluated | null>();
+let cache = new WeakMap<Node, Evaluated | null>();
+let groupPaintCache = new WeakMap<Node, GroupPaint | null>();
+let cacheEpoch = -1;
+
+/** Text outlines depend on the loaded fonts: results computed with placeholder box glyphs must not outlive them. */
+function syncFontEpoch(): void {
+  const epoch = fontEpoch();
+  if (epoch === cacheEpoch) return;
+  cacheEpoch = epoch;
+  cache = new WeakMap();
+  groupPaintCache = new WeakMap();
+}
 
 /** The enabled modifiers of the object itself (the ones of its fills and strokes are listed by the items). */
 export function objectModifiers(node: Node): ModifierInstance[] {
@@ -106,6 +118,7 @@ const asShape = (g: Geometry): NodeGeometry => ({ subpaths: g.subpaths, fillRule
 
 /** The evaluated geometry and effects of an object, or null when it has no enabled modifier (use the base). */
 export function evaluateNode(node: Node): Evaluated | null {
+  syncFontEpoch();
   if (cache.has(node)) return cache.get(node) ?? null;
   const result = compute(node);
   cache.set(node, result);
@@ -179,8 +192,6 @@ export interface GroupPaint {
   above: Node | null;
 }
 
-const groupPaintCache = new WeakMap<Node, GroupPaint | null>();
-
 /**
  * The fill and stroke of a group (Illustrator style): painted on the united silhouette of everything inside,
  * the ones listed below "Contenido" behind the content and the rest over it. Each side is a synthetic object
@@ -188,6 +199,7 @@ const groupPaintCache = new WeakMap<Node, GroupPaint | null>();
  */
 export function groupPaint(node: Node): GroupPaint | null {
   if (node.type !== 'group') return null;
+  syncFontEpoch();
   if (groupPaintCache.has(node)) return groupPaintCache.get(node) ?? null;
   const result = computeGroupPaint(node);
   groupPaintCache.set(node, result);
