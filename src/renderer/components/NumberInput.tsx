@@ -38,7 +38,7 @@ export function formatNumber(value: number, decimals: number): string {
   const fixed = (Math.round(value * 10 ** decimals) / 10 ** decimals).toFixed(decimals);
   // Trailing zeros go only after a decimal point: "100" stays "100".
   const text = fixed.includes('.') ? fixed.replace(/\.?0+$/, '') : fixed;
-  return (text === '-0' ? '0' : text).replace('.', ',');
+  return text === '-0' ? '0' : text;
 }
 
 /**
@@ -106,7 +106,10 @@ export function NumberInput({ value, onCommit, suffix, lengthUnit, step = 1, min
           if (event.key === 'Enter') {
             commit(draft ?? shown);
             skipBlur.current = true; // the blur below must not commit the stale draft again
+            const form = event.currentTarget.form;
             event.currentTarget.blur();
+            // Blurring cancels the browser's own "Enter submits the form": in a dialog, Enter accepts once the value is in.
+            if (form) setTimeout(() => form.requestSubmit(), 0);
           } else if (event.key === 'Escape') {
             setDraft(null);
             skipBlur.current = true;

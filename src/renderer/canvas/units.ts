@@ -12,11 +12,11 @@ export const PT_PER_UNIT: Record<Units, number> = {
 export const ptToUnit = (pt: number, units: Units): number => pt / PT_PER_UNIT[units];
 export const unitToPt = (value: number, units: Units): number => value * PT_PER_UNIT[units];
 
-/** "12,5 mm"-style text without trailing zeros (Spanish decimal comma). */
+/** "12,5 mm"-style text without trailing zeros (decimal point). */
 export function formatLength(pt: number, units: Units, maxDecimals = 2): string {
   const value = ptToUnit(pt, units);
   const text = (Math.round(value * 10 ** maxDecimals) / 10 ** maxDecimals).toFixed(maxDecimals).replace(/\.?0+$/, '');
-  return `${text === '-0' ? '0' : text.replace('.', ',')} ${units}`;
+  return `${text === '-0' ? '0' : text} ${units}`;
 }
 
 export interface RulerScale {

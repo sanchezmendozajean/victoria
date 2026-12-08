@@ -10,10 +10,10 @@ describe('units', () => {
     expect(PT_PER_UNIT.pt).toBe(1);
   });
 
-  it('formats lengths with a decimal comma and no trailing zeros', () => {
+  it('formats lengths with a decimal point and no trailing zeros', () => {
     expect(formatLength(72, 'in')).toBe('1 in');
     expect(formatLength(595.276, 'mm')).toBe('210 mm');
-    expect(formatLength(10, 'mm')).toBe('3,53 mm');
+    expect(formatLength(10, 'mm')).toBe('3.53 mm');
     expect(formatLength(-0.001, 'pt')).toBe('0 pt');
     expect(formatLength(0, 'px')).toBe('0 px');
   });

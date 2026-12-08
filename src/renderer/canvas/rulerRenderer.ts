@@ -8,7 +8,7 @@ const FONT = '9px "Inter Variable", Inter, system-ui, sans-serif';
 
 function labelText(value: number): string {
   const rounded = Math.round(value * 1e6) / 1e6;
-  return String(rounded).replace('.', ',');
+  return String(rounded);
 }
 
 /**

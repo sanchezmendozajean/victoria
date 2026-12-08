@@ -14,7 +14,7 @@ import { useUi } from './store';
 import { useSvgMode, useSvgNotice } from './svgMode';
 import './StatusBar.css';
 
-const percent = (zoom: number) => `${Math.round(zoom * 10000) / 100}%`.replace('.', ',');
+const percent = (zoom: number) => `${Math.round(zoom * 10000) / 100}%`;
 
 function anchorOf(el: HTMLElement): Anchor {
   const r = el.getBoundingClientRect();
