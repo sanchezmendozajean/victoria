@@ -4,6 +4,11 @@ import {
   convertTextKind,
   createDocument,
   createOutlines,
+  distortNodes,
+  editWarpedText,
+  removeTextWarp,
+  quadMapper,
+  replaceNodes,
   createText,
   cornerAnchor,
   DocumentSession,
@@ -157,6 +162,40 @@ describe('scaling point text changes the font size', () => {
     const ys = get().frame!.anchors.map((a) => a.p.y);
     expect(Math.max(...xs)).toBe(80);
     expect(Math.max(...ys)).toBe(180);
+  });
+});
+
+describe('Distorted text', () => {
+  it('becomes outlines that keep its id and source, and editing the words rebuilds them through the same distortion', () => {
+    const { ids, session, space, get } = setup('point', 'ab');
+    const id = get().id;
+    const rect = { minX: 0, minY: -10, maxX: 10, maxY: 10 };
+    const quad = { nw: { x: 0, y: -10 }, ne: { x: 20, y: -10 }, se: { x: 20, y: 10 }, sw: { x: 0, y: 10 } };
+    const map = quadMapper(rect, quad, 'free')!;
+    const out = distortNodes(space(), [id], map, { step: { rect, quad, mode: 'free' }, newIds: ids })!;
+    session.run(replaceNodes(space().id, [{ id, nodes: out }], 'node.distort'));
+    const group = space().layers[0]!.children[0] as GroupNode;
+    expect(group.id).toBe(id);
+    expect(group.children).toHaveLength(2);
+    expect(group.warpedText?.warps).toHaveLength(1);
+    expect(group.appearance.items.length).toBeGreaterThan(0); // the effects live on the group
+    expect((group.children[0] as CompoundNode).appearance.items).toHaveLength(0);
+    const before = (group.children[1] as CompoundNode).children[0]!.anchors[0]!.p.x;
+    expect(before).toBeCloseTo(10, 5); // 5 → 10: the box doubled in width
+
+    const command = editWarpedText(space().id, group, 'abc', ids)!;
+    session.run(command);
+    const edited = space().layers[0]!.children[0] as GroupNode;
+    expect(edited.children).toHaveLength(3);
+    expect(edited.warpedText?.source.story[0]!.text).toBe('abc');
+    expect((edited.children[1] as CompoundNode).children[0]!.anchors[0]!.p.x).toBeCloseTo(10, 5);
+
+    session.run(removeTextWarp(space().id, edited)!);
+    const back = space().layers[0]!.children[0] as TextNode;
+    expect(back.type).toBe('text');
+    expect(back.id).toBe(id);
+    expect(back.story[0]!.text).toBe('abc');
+    expect(back.appearance.items.length).toBeGreaterThan(0);
   });
 });
 

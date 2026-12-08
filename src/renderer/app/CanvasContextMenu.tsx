@@ -8,6 +8,7 @@ import { formatAccelerator, SHORTCUTS, type ShortcutAction } from './shortcuts';
 import { canMoveToSpace, moveToSpaceEntries } from './spaceMenus';
 import { actionContext, isClipSelection, isCompoundSelection } from './selectionActions';
 import { embedSelectedImage, imageFactsOf, relinkSelectedImage, unembedSelectedImage } from './imageObjectActions';
+import { locateNode, removeTextWarp } from '../../core';
 import { useUi } from './store';
 
 /** The link actions of a selected image: Incrustar when it is linked, Reubicar when its file is missing, Desincrustar when it is embedded. */
@@ -26,6 +27,16 @@ function imageEntries(): MenuEntry[] {
   }
   if (facts.link === 'broken') return [{ id: 'image-relink', label: t('image.relink'), icon: 'folder', onSelect: () => void relinkSelectedImage() }, sep];
   return [{ id: 'image-unembed', label: t('image.unembed'), icon: 'unlink', onSelect: () => void unembedSelectedImage() }, sep];
+}
+
+/** Quitar distorsión: offered when the selected object is text that was distorted. */
+function warpEntries(): MenuEntry[] {
+  const c = actionContext();
+  const node = c && c.ids.length === 1 ? locateNode(c.space, c.ids[0] as string)?.node : null;
+  if (!c || !node || node.type !== 'group' || !node.warpedText) return [];
+  const command = removeTextWarp(c.space.id, node);
+  if (!command) return [];
+  return [{ id: 'unwarp', label: t('warpedText.remove'), icon: 'clear-appearance', onSelect: () => c.session.run(command) }, { type: 'separator', id: 's-warp' }];
 }
 
 /** Right click on the canvas: the quick actions of the selection, with "Mover a Espacio" (specs/04 · regla 6). */
@@ -47,6 +58,7 @@ export function CanvasContextMenu() {
     });
     return [
       ...imageEntries(),
+      ...warpEntries(),
       act('group', t('menu.object.group'), 'group', 'object.group'),
       isCompoundSelection()
         ? act('compound-release', t('menu.object.compoundReleaseFull'), 'compound-path', 'object.compoundRelease')

@@ -187,6 +187,22 @@ export interface GroupNode extends BaseNode {
   blend?: BlendInfo;
   /** Present while the group can still be traced again; Expandir removes it. */
   trace?: TraceInfo;
+  /** Text that was distorted: the outlines are what is drawn, the source text lets it be edited again. */
+  warpedText?: WarpedText;
+}
+
+/** One free-distort / perspective step applied to outlined text. */
+export interface TextWarp {
+  rect: { minX: number; minY: number; maxX: number; maxY: number };
+  quad: { nw: Vec2; ne: Vec2; se: Vec2; sw: Vec2 };
+  mode: 'free' | 'perspective';
+  /** Local → Space matrix of the group when the step was applied. */
+  full: Matrix;
+}
+
+export interface WarpedText {
+  source: TextNode;
+  warps: TextWarp[];
 }
 
 /** The first child is the mask. */

@@ -11,6 +11,7 @@ import {
   type Quad,
   type Rect,
   type Space,
+  selectionBounds,
   type Vec2,
 } from '../../core';
 import { t } from '../i18n';
@@ -18,7 +19,7 @@ import { constrainTo45, cursorForHandle, handleAt, toScreenRect, type HandleId }
 import { dragQuad, skewFromHandle, type FreeTransformMode } from './freeTransformGeometry';
 import { boxScreenRect, orientedBoxOf, toBoxScreen, toBoxSpace, type OrientedBox } from './orientedBox';
 import { createSelectionTool } from './selectionTool';
-import { boxOf, dragged, selectedTopLevel, stepBetween } from './shared';
+import { dragged, selectedTopLevel, stepBetween } from './shared';
 import type { CanvasPointerEvent, Tool, ToolHost } from './types';
 
 /** Remembered between uses, like the other tool preferences (Illustrator keeps the widget mode). */
@@ -39,6 +40,12 @@ type Gesture =
   | { kind: 'skew'; handle: HandleId; box: OrientedBox; ids: string[]; key: string; start: Vec2; screen: Vec2; started: boolean; applied: Matrix };
 
 const IDENTITY: Matrix = [1, 0, 0, 1, 0, 0];
+
+/** The box the widget sits beside and distorts: the ink of text, so it stays put between modes and hugs the letters, not their line box. */
+function workBox(host: ToolHost, ids: readonly string[]): Rect | null {
+  if (!host.space || ids.length === 0) return null;
+  return selectionBounds(host.space, ids, { ink: true });
+}
 
 /** Where the four mode buttons sit: a column to the right of the selection's box, in screen pixels. */
 function widgetRects(host: ToolHost, bounds: Rect): Array<{ mode: FreeTransformMode; x: number; y: number }> {
@@ -109,7 +116,8 @@ export function createFreeTransformTool(): Tool {
       gesture = { kind: 'widget' };
       return;
     }
-    gesture = { kind: 'quad', mode, handle, rect: bounds, ids, frozen: space, key: host.gestureKey(), start: event.doc, screen: event.screen, started: false, quad: rectQuad(bounds) };
+    const rect = selectionBounds(space, ids, { ink: true }) ?? bounds;
+    gesture = { kind: 'quad', mode, handle, rect, ids, frozen: space, key: host.gestureKey(), start: event.doc, screen: event.screen, started: false, quad: rectQuad(rect) };
   }
 
   function dragDistort(event: CanvasPointerEvent, host: ToolHost, g: Extract<Gesture, { kind: 'quad' }>): void {
@@ -122,7 +130,8 @@ export function createFreeTransformTool(): Tool {
     g.quad = dragQuad(g.mode, g.handle, g.rect, delta);
     const map = quadMapper(g.rect, g.quad, g.mode === 'perspective' ? 'perspective' : 'free');
     // Always distort from the objects as they were when the drag began, never step by step.
-    const nodes = map ? distortNodes(g.frozen, g.ids, map) : null;
+    const mode = g.mode === 'perspective' ? 'perspective' : 'free';
+    const nodes = map ? distortNodes(g.frozen, g.ids, map, { step: { rect: g.rect, quad: g.quad, mode }, newIds: session.ids }) : null;
     if (nodes) session.run(replaceNodes(space.id, nodes.map((n) => ({ id: n.id, nodes: [n] })), 'node.distort', g.key));
     host.invalidateOverlay();
   }
@@ -142,7 +151,7 @@ export function createFreeTransformTool(): Tool {
 
   function updateHover(event: CanvasPointerEvent, host: ToolHost): boolean {
     const ids = selectedTopLevel(host);
-    const bounds = ids.length > 0 ? boxOf(host, ids) : null;
+    const bounds = workBox(host, ids);
     hoverCursor = null;
     if (!bounds || host.options.hideEdges) return false;
     const over = widgetAt(host, bounds, event.screen);
@@ -179,7 +188,7 @@ export function createFreeTransformTool(): Tool {
       const { space } = host;
       if (!space || !host.session) return;
       const ids = selectedTopLevel(host);
-      const bounds = ids.length > 0 ? boxOf(host, ids) : null;
+      const bounds = workBox(host, ids);
 
       if (bounds && !host.options.hideEdges && event.clickCount < 2) {
         const over = widgetAt(host, bounds, event.screen);
@@ -276,7 +285,7 @@ export function createFreeTransformTool(): Tool {
 
     drawOverlay(ctx, host, theme) {
       const ids = selectedTopLevel(host);
-      const bounds = ids.length > 0 ? boxOf(host, ids) : null;
+      const bounds = workBox(host, ids);
       const distorting = currentMode === 'perspective' || currentMode === 'distort';
       if (!(distorting && bounds)) inner.drawOverlay?.(ctx, host, theme);
       if (!bounds || host.options.hideEdges) return;

@@ -1,9 +1,13 @@
 import {
   addGuide,
   fitRect,
+  editWarpedText,
   frameOf,
+  plainText,
+  selectOnly,
   hitTest,
   locateLayer,
+  locateNode,
   multiply,
   isUntouchedView,
   moveGuide,
@@ -36,6 +40,7 @@ import { createTool } from '../tools';
 import { createHandTool } from '../tools/handTool';
 import type { ShapeToolKind } from '../tools/shapeDrag';
 import type { CanvasPointerEvent, DialogSpec, Tool, ToolHost, TransformKind } from '../tools/types';
+import { askText } from '../app/TextPrompt';
 import { t } from '../i18n';
 import { renderContent } from './contentRenderer';
 import { renderOverlay, type HoverTarget } from './overlayRenderer';
@@ -425,6 +430,24 @@ export class CanvasController implements ToolHost, CanvasApi {
   }
   setTextInput(state: { active: boolean; at?: Vec2 }): void {
     this.callbacks.onTextInput(state);
+  }
+  /** Text that was distorted cannot be edited in place: its words are asked for in a dialog and the outlines rebuilt. */
+  async editWarpedText(id: string): Promise<void> {
+    const { session, space } = this;
+    const node = space ? locateNode(space, id)?.node : null;
+    if (!session || !space || !node || node.type !== 'group' || !node.warpedText) return;
+    session.select(selectOnly(space.id, [id]));
+    // Text distorted by an older version has its look on each letter: rebuilding it moves the look onto the group.
+    if (node.appearance.items.length === 0) {
+      const upgrade = editWarpedText(space.id, node, plainText(node.warpedText.source.story), session.ids);
+      if (upgrade) session.run(upgrade);
+    }
+    const current = this.space ? locateNode(this.space, id)?.node : null;
+    if (!current || current.type !== 'group' || !current.warpedText) return;
+    const text = await askText({ title: t('warpedText.title'), label: t('warpedText.label'), initial: plainText(current.warpedText.source.story), multiline: true });
+    if (text === null) return;
+    const command = editWarpedText(space.id, current, text, session.ids);
+    if (command) session.run(command);
   }
   requestTextEdit(request: { id: string; at: Vec2 }): void {
     this.callbacks.onTextEditRequest(request);

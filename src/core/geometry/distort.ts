@@ -1,6 +1,8 @@
 import { applyToPoint, invert, multiply } from '../model/matrix';
 import { childrenOf } from '../model/queries';
-import type { Anchor, Matrix, Node, PathNode, Space, Vec2 } from '../model/types';
+import type { IdGenerator } from '../model/ids';
+import type { Anchor, GroupNode, Matrix, Node, PathNode, Space, TextWarp, Vec2 } from '../model/types';
+import { outlineWarpedText } from '../text/outline';
 import { frameOf } from './world';
 import { nodeGeometry } from './geometry';
 import type { Rect } from './rect';
@@ -73,9 +75,15 @@ export function quadMapper(rect: Rect, quad: Quad, mode: DistortMode): PointMap 
   };
 }
 
-/** Can every object be distorted? Text and images cannot (their pixels and glyphs are not paths). */
+/** Can every object be distorted? Images cannot (their pixels are not paths); text can, as outlines that remember it. */
 export function isDistortable(nodes: readonly Node[]): boolean {
-  return nodes.length > 0 && nodes.every((n) => (n.type === 'text' || n.type === 'image' ? false : (childrenOf(n) ?? []).every((c) => isDistortable([c]))));
+  return nodes.length > 0 && nodes.every((n) => (n.type === 'image' ? false : n.type === 'text' ? true : (childrenOf(n) ?? []).every((c) => isDistortable([c]))));
+}
+
+/** What distorting needs besides the map: the step to remember on text, and ids for the outlines made from it. */
+export interface DistortContext {
+  step: Omit<TextWarp, 'full'>;
+  newIds: IdGenerator;
 }
 
 function mapAnchors(anchors: readonly Anchor[], full: Matrix, map: PointMap): Anchor[] | null {
@@ -89,7 +97,7 @@ function mapAnchors(anchors: readonly Anchor[], full: Matrix, map: PointMap): An
   });
 }
 
-function distortOne(node: Node, parentWorld: Matrix, map: PointMap): Node | null {
+export function distortOne(node: Node, parentWorld: Matrix, map: PointMap, ctx?: DistortContext): Node | null {
   const full = multiply(parentWorld, node.transform);
   switch (node.type) {
     case 'path':
@@ -104,7 +112,7 @@ function distortOne(node: Node, parentWorld: Matrix, map: PointMap): Node | null
     case 'compound': {
       const children: PathNode[] = [];
       for (const child of node.children) {
-        const mapped = distortOne(child, full, map);
+        const mapped = distortOne(child, full, map, ctx);
         if (!mapped || mapped.type !== 'path') return null;
         children.push(mapped);
       }
@@ -114,11 +122,21 @@ function distortOne(node: Node, parentWorld: Matrix, map: PointMap): Node | null
     case 'clipGroup': {
       const children: Node[] = [];
       for (const child of node.children) {
-        const mapped = distortOne(child, full, map);
+        const mapped = distortOne(child, full, map, ctx);
         if (!mapped) return null;
         children.push(mapped);
       }
+      const warped = node.type === 'group' ? node.warpedText : undefined;
+      if (warped && ctx) return { ...node, children, warpedText: { source: warped.source, warps: [...warped.warps, { ...ctx.step, full }] } } as Node;
       return { ...node, children } as Node;
+    }
+    case 'text': {
+      if (!ctx) return null;
+      // Outlines take the text's id, so the selection and the layers keep pointing at it.
+      const outlined: GroupNode = { ...outlineWarpedText(node, ctx.newIds), id: node.id };
+      const mapped = distortOne(outlined, parentWorld, map);
+      if (!mapped || mapped.type !== 'group') return null;
+      return { ...mapped, warpedText: { source: JSON.parse(JSON.stringify(node)) as typeof node, warps: [{ ...ctx.step, full }] } };
     }
     default:
       return null;
@@ -129,14 +147,29 @@ function distortOne(node: Node, parentWorld: Matrix, map: PointMap): Node | null
  * The objects with their geometry distorted by `map` (given in Space coordinates), keeping ids, looks and z-order.
  * Live shapes and corner radii become plain paths. Null when something cannot be distorted.
  */
-export function distortNodes(space: Space, ids: readonly string[], map: PointMap): Node[] | null {
+export function distortNodes(space: Space, ids: readonly string[], map: PointMap, ctx?: DistortContext): Node[] | null {
   const out: Node[] = [];
   for (const id of ids) {
     const frame = frameOf(space, id);
     if (!frame) return null;
-    const distorted = distortOne(frame.node, frame.parentWorld, map);
+    const distorted = distortOne(frame.node, frame.parentWorld, map, ctx);
     if (!distorted) return null;
     out.push(distorted);
   }
   return out;
+}
+
+/** Rebuilds the outlines of warped text from its source (after editing it): outlines, then every step again. */
+export function rewarpText(warped: NonNullable<GroupNode['warpedText']>, newIds: IdGenerator): GroupNode | null {
+  let group: Node = { ...outlineWarpedText(warped.source, newIds), id: warped.source.id };
+  for (const step of warped.warps) {
+    const map = quadMapper(step.rect, step.quad, step.mode);
+    if (!map) return null;
+    // `full` already includes the group's own transform, so map from the group's parent.
+    const parent = multiply(step.full, invert(group.transform) ?? [1, 0, 0, 1, 0, 0]);
+    const next = distortOne(group, parent, map);
+    if (!next) return null;
+    group = next;
+  }
+  return group as GroupNode;
 }

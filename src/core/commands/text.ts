@@ -1,15 +1,16 @@
 import type { Draft } from 'immer';
 import { locateNode } from '../model/queries';
-import { createGroup } from '../model/factory';
 import type { IdGenerator } from '../model/ids';
-import type { CompoundNode, Document, GroupNode, LayerChild, Node, ParagraphStyle, PathNode, PathTextOptions, Space, TextNode, TextPath, TextRun, TextStyle } from '../model/types';
-import { editParagraphs, styleAll, styleRange } from '../text/edit';
-import { glyphSubPaths, textGeometry } from '../text/geometry';
+import type { Document, GroupNode, LayerChild, ParagraphStyle, PathTextOptions, Space, TextNode, TextPath, TextRun, TextStyle } from '../model/types';
+import { editParagraphs, replaceRange, styleAll, styleRange } from '../text/edit';
+import { textGeometry } from '../text/geometry';
+import { outlineText } from '../text/outline';
 import { plainText } from '../text/layout';
 import type { Command } from './command';
+import { rewarpText } from '../geometry/distort';
+import { patchNode, replaceNode } from './node';
 
 type DraftSpace = Draft<Space>;
-type TextMatrix = [number, number, number, number, number, number];
 const findSpace = (d: Draft<Document>, id: string): DraftSpace | undefined => d.spaces.find((s) => s.id === id);
 const textOf = (space: DraftSpace | undefined, id: string): Draft<TextNode> | null => {
   const found = space ? locateNode(space, id) : null;
@@ -150,62 +151,47 @@ export const createOutlines = (spaceId: string, ids: readonly string[], newIds: 
       const found = space ? locateNode(space, id) : null;
       if (!found || found.node.type !== 'text') continue;
       const node = found.node as TextNode;
-      const geometry = textGeometry(JSON.parse(JSON.stringify(node)) as TextNode);
-      const placed = geometry.pathGlyphs ?? (geometry.layout?.glyphs ?? []).map((glyph) => ({ glyph, matrix: undefined as TextMatrix | undefined }));
-      const children: Node[] = [];
-      for (const { glyph, matrix } of placed) {
-        const subs = glyphSubPaths(glyph, matrix);
-        if (subs.length === 0) continue;
-        const paths: PathNode[] = subs.map((sp) => ({
-          id: newIds(),
-          type: 'path',
-          visible: true,
-          locked: false,
-          transform: [1, 0, 0, 1, 0, 0],
-          appearance: { items: [] },
-          opacity: 1,
-          blendMode: 'normal',
-          closed: sp.closed,
-          anchors: sp.anchors,
-        }));
-        const compound: CompoundNode = {
-          id: newIds(),
-          type: 'compound',
-          visible: true,
-          locked: false,
-          transform: [1, 0, 0, 1, 0, 0],
-          appearance: JSON.parse(JSON.stringify(node.appearance)) as CompoundNode['appearance'],
-          opacity: 1,
-          blendMode: 'normal',
-          children: paths,
-          fillRule: 'nonzero',
-        };
-        children.push(compound);
-      }
-      // Decorations (underline, strikethrough) follow the glyphs as plain filled rectangles.
-      if (!geometry.pathGlyphs) {
-        for (const deco of geometry.layout?.decorations ?? []) {
-          const y0 = deco.y - deco.thickness / 2;
-          const y1 = deco.y + deco.thickness / 2;
-          const corner = (x: number, y: number) => ({ p: { x, y }, in: null, out: null, kind: 'corner' as const });
-          children.push({
-            id: newIds(),
-            type: 'path',
-            visible: true,
-            locked: false,
-            transform: [1, 0, 0, 1, 0, 0],
-            appearance: JSON.parse(JSON.stringify(node.appearance)) as PathNode['appearance'],
-            opacity: 1,
-            blendMode: 'normal',
-            closed: true,
-            anchors: [corner(deco.x0, y0), corner(deco.x1, y0), corner(deco.x1, y1), corner(deco.x0, y1)],
-          });
-        }
-      }
-      const group: GroupNode = { ...createGroup(newIds, children as GroupNode['children']), transform: [...node.transform] as GroupNode['transform'], opacity: node.opacity, blendMode: node.blendMode, name: node.name ?? 'Texto' };
+      const group = outlineText(node, newIds);
       found.siblings.splice(found.index, 1, group as unknown as Draft<LayerChild>);
       created?.push(group.id);
     }
   },
 });
 
+
+/** Plain text typed in a dialog applied to a story: only the differing middle changes, so the rest keeps its styles. */
+export function storyWithText(story: TextRun[], text: string): TextRun[] {
+  const old = plainText(story);
+  let head = 0;
+  while (head < old.length && head < text.length && old[head] === text[head]) head++;
+  let tail = 0;
+  while (tail < old.length - head && tail < text.length - head && old[old.length - 1 - tail] === text[text.length - 1 - tail]) tail++;
+  return replaceRange(story, head, old.length - tail, text.slice(head, text.length - tail));
+}
+
+/** Edits the text behind distorted outlines: the outlines are rebuilt and every distortion applied again. */
+export const editWarpedText = (spaceId: string, group: GroupNode, text: string, newIds: IdGenerator): Command | null => {
+  const warped = group.warpedText;
+  if (!warped) return null;
+  const source: TextNode = { ...warped.source, story: storyWithText(warped.source.story, text) };
+  const rebuilt = rewarpText({ source, warps: warped.warps }, newIds);
+  if (!rebuilt) return null;
+  // Text distorted by an older version kept its look on each letter: the group takes it now, so it can be edited as a whole.
+  const upgrade = group.appearance.items.length === 0 ? { appearance: rebuilt.appearance } : {};
+  return { ...patchNode<GroupNode>(spaceId, group.id, { children: rebuilt.children, warpedText: { source, warps: warped.warps }, ...upgrade }), label: 'text.edit' };
+};
+
+/** Quitar distorsión: the outlines go back to the live text they came from, keeping the group's position and look. */
+export const removeTextWarp = (spaceId: string, group: GroupNode): Command | null => {
+  const warped = group.warpedText;
+  if (!warped) return null;
+  const text: TextNode = {
+    ...JSON.parse(JSON.stringify(warped.source)),
+    id: group.id,
+    transform: [...group.transform],
+    opacity: group.opacity,
+    blendMode: group.blendMode,
+    appearance: JSON.parse(JSON.stringify(group.appearance.items.length > 0 ? group.appearance : warped.source.appearance)),
+  };
+  return { ...replaceNode(spaceId, group.id, [text]), label: 'text.unwarp' };
+};

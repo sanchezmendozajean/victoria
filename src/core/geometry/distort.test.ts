@@ -136,16 +136,16 @@ describe('distortNodes', () => {
     near(frame(child.anchors[0]!.p), { x: 200, y: 0 });
   });
 
-  it('cannot distort text or images, and says so', () => {
+  it('distorts text only when it can outline it, and never images', () => {
     const s = setup();
     const r = createRect(s.ids, 10, 10);
     const t = createText(s.ids, { kind: 'point' }, []);
     s.add(r);
     s.add(t);
     expect(isDistortable([r])).toBe(true);
-    expect(isDistortable([r, t])).toBe(false);
+    expect(isDistortable([r, t])).toBe(true);
     expect(isDistortable([])).toBe(false);
-    expect(distortNodes(s.space(), [r.id, t.id], quadMapper(box, quad, 'free')!)).toBeNull();
+    expect(distortNodes(s.space(), [r.id, t.id], quadMapper(box, quad, 'free')!)).toBeNull(); // no outline context
     expect(frameOf(s.space(), r.id)).not.toBeNull();
   });
 });

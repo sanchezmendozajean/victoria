@@ -52,6 +52,18 @@ describe('Selection tool · picking (specs/03 · Selección)', () => {
   });
 });
 
+describe('Selection tool · distorted text', () => {
+  it('a double click asks to edit its text instead of isolating it', () => {
+    const { t, tool } = setup();
+    const c1 = t.newRect(0, 0, 50, 50);
+    const g = t.group([c1]);
+    t.session.run({ label: 'warp', apply: (d) => void ((d.spaces[0]!.layers[0]!.children[0] as unknown as { warpedText: unknown }).warpedText = { source: {}, warps: [] }) });
+    click(tool, t, 25, 25, { clickCount: 2 });
+    expect(t.host.editWarpedText).toHaveBeenCalledWith(g.id);
+    expect(t.host.setIsolation).not.toHaveBeenCalled();
+  });
+});
+
 describe('Selection tool · groups and isolation', () => {
   it('picks the group, isolates on double click and leaves by double clicking outside', () => {
     const { t, tool } = setup();

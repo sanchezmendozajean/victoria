@@ -232,7 +232,15 @@ export function createSelectionTool(id: ToolId = 'tool-select'): Tool {
   function doubleClick(event: CanvasPointerEvent, host: ToolHost): boolean {
     const { session, space } = host;
     if (!session || !space) return false;
-    const hit = host.hitTest(event.doc)[0];
+    const hits = host.hitTest(event.doc);
+    // Distorted text that is already selected wins over whatever is drawn above it at that point.
+    const chosen = new Set(currentSelection(host)?.ids ?? []);
+    const warped = hits.map((h) => h.ancestors.find((a) => a.type === 'group' && !!a.warpedText && chosen.has(a.id))).find((a) => !!a);
+    if (warped) {
+      void host.editWarpedText(warped.id);
+      return true;
+    }
+    const hit = hits[0];
     if (!hit) {
       if (host.isolation) {
         host.setIsolation(null);
@@ -249,6 +257,10 @@ export function createSelectionTool(id: ToolId = 'tool-select'): Tool {
       session.select(selectOnly(space.id, [target.id]));
       host.requestTextEdit({ id: target.id, at: event.doc });
       host.switchTool('tool-type');
+      return true;
+    }
+    if (target.type === 'group' && target.warpedText) {
+      void host.editWarpedText(target.id);
       return true;
     }
     if (target.id === host.isolation) return true; // already isolated (a single path)

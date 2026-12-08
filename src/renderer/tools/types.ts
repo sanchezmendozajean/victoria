@@ -98,6 +98,8 @@ export interface ToolHost {
   /** Asks the Type tool (activated next) to start editing a text object, with the caret at a document point. */
   requestTextEdit(request: { id: string; at: Vec2 }): void;
   takeTextEditRequest(): { id: string; at: Vec2 } | null;
+  /** Distorted text is edited in a dialog: asks for the new words and rebuilds its outlines. */
+  editWarpedText(id: string): Promise<void>;
   /** Which of fill and stroke the colour controls (and the Gradient tool) act on. */
   readonly activePaint: 'fill' | 'stroke';
   /** Layer that receives new objects: the layer of the selection, else the topmost unlocked one. */

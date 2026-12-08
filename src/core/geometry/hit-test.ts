@@ -60,7 +60,9 @@ function testItem(item: IndexItem, p: Vec2, tolerance: number, outlineOnly: bool
   if (outlineOnly) return distanceToOutline(flat, local.point) <= tolLocal ? { ...base, part: 'stroke' } : null;
 
   // A picture paints its whole frame even though its appearance has no fill (e.g. a pasted image).
-  const inside = (item.node.type === 'image' || hasFill(item.node.appearance)) && pointInFill(flat, local.point, geometry.fillRule);
+  // Distorted text is painted by its group, so the unpainted outlines inside still have a body to click.
+  const warped = item.ancestors.some((a) => a.type === 'group' && !!a.warpedText);
+  const inside = (item.node.type === 'image' || warped || hasFill(item.node.appearance)) && pointInFill(flat, local.point, geometry.fillRule);
   const strokes = strokesOf(item.node.appearance);
   // Like Illustrator: a stroke is picked by its vector (the path itself), not by the painted width around it.
   if (strokes.length > 0 && distanceToOutline(flat, local.point) <= tolLocal) return { ...base, part: 'stroke' };

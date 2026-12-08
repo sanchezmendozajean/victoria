@@ -361,6 +361,13 @@ export function createTextTool(id: ToolId, mode: TextToolMode): Tool {
       // Anything else ends the current edit.
       if (editing || pending) finish(host);
 
+      // Distorted text cannot be edited in place: a dialog takes its words instead.
+      const warped = host.hitTest(event.doc)[0]?.ancestors.find((a) => a.type === 'group' && a.warpedText);
+      if (warped) {
+        void host.editWarpedText(warped.id);
+        return;
+      }
+
       // An existing text object: edit it (Type on a Path / Area Type also take a click on text to edit it).
       if (target) {
         const index = indexIn(host, target, event.doc);

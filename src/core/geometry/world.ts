@@ -1,8 +1,8 @@
 import { invert, multiply, rotation } from '../model/matrix';
-import { isLayer } from '../model/queries';
+import { childrenOf, isLayer } from '../model/queries';
 import type { Anchor, Layer, LayerChild, Matrix, Node, PathNode, Space, Vec2 } from '../model/types';
 import { applyToPoint } from '../model/matrix';
-import { boundsInParent, geometricBoundsInParent, nodeGeometry } from './geometry';
+import { boundsInParent, geometricBoundsInParent, geometryBounds, nodeGeometry } from './geometry';
 import { subPathBounds } from './path';
 import { shapeSubPaths } from './shapes';
 import { transformRect, unionRect, type Rect } from './rect';
@@ -169,7 +169,7 @@ function searchCompound(children: readonly LayerChild[], id: string, parentWorld
     if (child.type === 'compound') {
       const path = child.children.find((p) => p.id === id);
       if (path) return { path, live: false, owner: child, world, layer };
-    } else if (child.type === 'group' || child.type === 'clipGroup') {
+    } else if ((child.type === 'group' && !child.warpedText) || child.type === 'clipGroup') {
       const found = searchCompound(child.children, id, world, layer);
       if (found) return found;
     }
@@ -195,6 +195,7 @@ function collectPaths(node: Node, world: Matrix, layer: Layer, out: PathFrame[])
     const path = virtualPath(node);
     if (path) out.push({ path, live: true, owner: node, world, layer });
   } else if (node.type === 'compound') for (const path of node.children) out.push({ path, live: false, owner: node, world, layer });
+  else if (node.type === 'group' && node.warpedText) return; // distorted text is edited as text, never by its anchors
   else if (node.type === 'group' || node.type === 'clipGroup') {
     // The generated steps of a live blend are not editable: only its key objects are.
     const blend = node.type === 'group' ? node.blend : undefined;
@@ -213,13 +214,34 @@ export function worldToLocal(world: Matrix, p: Vec2): Vec2 {
 export interface BoundsOptions {
   /** Include strokes ("preview bounds"). Default false, like Illustrator. */
   stroke?: boolean;
+  /** Text counts by the ink of its letters, not by its line box (the box a distortion should wrap). */
+  ink?: boolean;
 }
+
+/** Geometric bounds in the parent, with text measured by its glyph ink. */
+function inkBoundsInParent(node: Node): Rect | null {
+  if (node.type === 'text' && !(node.kind === 'area' && node.frame)) {
+    const geometry = nodeGeometry(node);
+    const ink = geometry && geometry.subpaths.length > 0 ? geometryBounds(geometry) : null;
+    return ink ? transformRect(node.transform, ink) : geometricBoundsInParent(node);
+  }
+  const inner = node.type === 'group' && !node.warpedText ? childrenOf(node) : null;
+  if (!inner) return geometricBoundsInParent(node);
+  let rect: Rect | null = null;
+  for (const child of inner) {
+    const box = inkBoundsInParent(child);
+    if (box) rect = unionRect(rect, transformRect(node.transform, box));
+  }
+  return rect ?? geometricBoundsInParent(node);
+}
+
+const boundsFn = (options: BoundsOptions) => (options.stroke ? boundsInParent : options.ink ? inkBoundsInParent : geometricBoundsInParent);
 
 /** Bounds in Space coordinates of one node. */
 export function nodeWorldBounds(space: Space, id: string, options: BoundsOptions = {}): Rect | null {
   const frame = frameOf(space, id);
   if (!frame) return null;
-  const local = (options.stroke ? boundsInParent : geometricBoundsInParent)(frame.node);
+  const local = boundsFn(options)(frame.node);
   return local ? transformRect(frame.parentWorld, local) : null;
 }
 
@@ -230,7 +252,7 @@ export function selectionBounds(space: Space, ids: readonly string[], options: B
   for (const id of ids) {
     const frame = frames.get(id);
     if (!frame) continue;
-    const local = (options.stroke ? boundsInParent : geometricBoundsInParent)(frame.node);
+    const local = boundsFn(options)(frame.node);
     if (local) rect = unionRect(rect, transformRect(frame.parentWorld, local));
   }
   return rect;

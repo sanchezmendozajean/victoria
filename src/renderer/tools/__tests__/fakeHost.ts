@@ -95,6 +95,7 @@ export function createTestHost(init: HostInit = {}) {
     requestTextEdit: vi.fn((r: { id: string; at: Vec2 }) => {
       editRequest = r;
     }),
+    editWarpedText: vi.fn(async () => undefined),
     takeTextEditRequest: () => {
       const r = editRequest;
       editRequest = null;
