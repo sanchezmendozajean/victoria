@@ -35,6 +35,9 @@ export class EpsFormatError extends Error {}
  * Illustrator 11+ with PostScript level 2/3 output): each one is an alias of standard operators. The prolog that defines
  * them is not run, so they are mapped here.
  */
+// TextDecoder exists in every runtime (Node, Electron, browsers) but not in this project's DOM-free lib set.
+declare const TextDecoder: new (label: string) => { decode(input: Uint8Array): string };
+
 const AGM_ALIASES: Record<string, readonly string[]> = {
   np: ['newpath'], mo: ['moveto'], li: ['lineto'], cv: ['curveto'], cp: ['closepath'],
   clp: ['clip', 'newpath'], eclp: ['eoclip', 'newpath'], nclp: ['newpath', 'clip'],
