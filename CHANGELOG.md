@@ -1,5 +1,12 @@
 # Changelog
 
+## Sin publicar
+- **Exportar con prefijo**: campo «Prefijo» en Exportar como… y Exportar para pantallas…; los archivos se llaman `[prefijo][nombre de mesa]` (sin prefijo, `Documento-Mesa` como antes). Se recuerda entre sesiones.
+- **Aviso antes de reemplazar**: al exportar a una carpeta se comprueba qué archivos ya existen y se muestra la lista (máximo 30, luego «N archivos más») para confirmar o cancelar.
+- **Anclas de formas vivas**: los campos X/Y de la barra de control y las flechas del teclado (Mayús = 10) ya funcionan sobre las anclas de un rectángulo, elipse, etc.; la forma pasa a trazado en el mismo paso de historial (si se mueven todas sus anclas, la forma se desplaza y sigue viva).
+- **EPS/AI de Illustrator con varias mesas de trabajo**: al abrirlos se crean todas las mesas, cada una con su nombre, tamaño y posición (antes solo se usaba el tamaño de la página). Los objetos fuera de las mesas se conservan en su sitio.
+- **Arreglo de la lectura de datos nativos de Illustrator**: el decodificador ASCII85 reservaba poco espacio cuando el flujo contenía `z` (cuatro ceros en un carácter) y truncaba los últimos bytes, con lo que la descompresión Zstandard fallaba en silencio y se perdía la información de las mesas.
+
 ## 1.0.1 — Abrir archivos desde el sistema
 - **Doble clic en un `.vict`** (asociación de archivos) abre el documento en Victoria, también cuando ya está en ejecución (se añade como pestaña).
 - **Arrastrar y soltar**: un `.vict`, `.eps` o `.ai` soltado en la bienvenida, las pestañas o cualquier panel se abre como pestaña; el lienzo sigue colocando solo imágenes.
