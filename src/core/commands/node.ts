@@ -314,6 +314,8 @@ export const setPathAnchors = (spaceId: string, pathId: string, anchors: Anchor[
   ...(mergeKey ? { mergeKey: `path.edit:${mergeKey}` } : {}),
   apply: (d) => {
     const space = findSpace(d, spaceId);
+    // Placing the nodes of a live shape (by number, with the arrows) turns it into a path in the same step.
+    if (space) convertShapeInDraft(space, pathId);
     const frame = space ? pathFrameOf(space, pathId) : null;
     if (frame) frame.path.anchors = anchors;
   },

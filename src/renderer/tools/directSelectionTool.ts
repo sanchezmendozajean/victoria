@@ -588,8 +588,12 @@ export function createDirectSelectionTool(id: 'tool-direct-select' | 'tool-group
       const d = { x: dir.x * step, y: dir.y * step };
       const frames = selectedFrames(host).filter((f) => selectedAnchorIndices(selection, f.path.id).length > 0);
       if (frames.length > 0) {
-        if (frames.some((f) => f.live)) return false;
         for (const f of frames) {
+          // Every anchor of a live shape: the shape just moves and stays live. Some of them: it becomes a path (setPathAnchors).
+          if (f.live && selectedAnchorIndices(selection, f.path.id).length >= f.path.anchors.length) {
+            session.run(transformNodes(space.id, [f.owner.id], translation(d.x, d.y), 'arrows-anchors'));
+            continue;
+          }
           session.run(setPathAnchors(space.id, f.path.id, moveAnchors(f.path.anchors, selectedAnchorIndices(selection, f.path.id), toLocalDelta(f.world, d)), 'arrows-anchors'));
         }
         return true;

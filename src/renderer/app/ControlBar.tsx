@@ -235,7 +235,7 @@ function NodeControls({ session, space }: { session: DocumentSession; space: Spa
   const joinKeys = formatAccelerator(SHORTCUTS['object.join'], os);
   const selection = session.selection.spaceId === space.id ? session.selection : null;
 
-  // A single selected anchor can be placed by number (X/Y from the artboard, in document units).
+  // A single selected anchor can be placed by number (X/Y from the artboard, in document units); on a live shape this converts it to a path.
   const entries = Object.entries(selection?.anchors ?? {}).flatMap(([pathId, list]) => list.map((index) => ({ pathId, index })));
   const only = entries.length === 1 ? entries[0] : undefined;
   const frame = only ? pathFrameOf(space, only.pathId) : null;
@@ -243,7 +243,7 @@ function NodeControls({ session, space }: { session: DocumentSession; space: Spa
   const world = frame && anchor ? { x: frame.world[0] * anchor.p.x + frame.world[2] * anchor.p.y + frame.world[4], y: frame.world[1] * anchor.p.x + frame.world[3] * anchor.p.y + frame.world[5] } : null;
 
   const place = (axis: 'x' | 'y') => (value: number) => {
-    if (!frame || !only || !world || frame.live) return;
+    if (!frame || !only || !world) return;
     const target = unitToPt(value, units) + origin[axis];
     const dWorld = axis === 'x' ? { x: target - world.x, y: 0 } : { x: 0, y: target - world.y };
     const det = frame.world[0] * frame.world[3] - frame.world[1] * frame.world[2];
@@ -279,8 +279,8 @@ function NodeControls({ session, space }: { session: DocumentSession; space: Spa
       <BarButton icon="join" label={t('control.join')} tooltip={t('control.joinTip')} shortcut={joinKeys} onClick={joinSelection} />
       <BarSeparator />
       <span className="vc-controlbar__muted">{t('control.anchor')}</span>
-      <NumberInput label="X" suffix={units} lengthUnit={units} value={world ? ptToUnit(world.x - origin.x, units) : null} onCommit={place('x')} disabled={!world || !!frame?.live} testId="anchor-x" tooltip="X" decimals={3} />
-      <NumberInput label="Y" suffix={units} lengthUnit={units} value={world ? ptToUnit(world.y - origin.y, units) : null} onCommit={place('y')} disabled={!world || !!frame?.live} testId="anchor-y" tooltip="Y" decimals={3} />
+      <NumberInput label="X" suffix={units} lengthUnit={units} value={world ? ptToUnit(world.x - origin.x, units) : null} onCommit={place('x')} disabled={!world} testId="anchor-x" tooltip="X" decimals={3} />
+      <NumberInput label="Y" suffix={units} lengthUnit={units} value={world ? ptToUnit(world.y - origin.y, units) : null} onCommit={place('y')} disabled={!world} testId="anchor-y" tooltip="Y" decimals={3} />
     </>
   );
 }

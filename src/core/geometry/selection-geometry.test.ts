@@ -267,6 +267,21 @@ describe('Phase 4 commands', () => {
     session.run(addNode(spaceId, layerId, createEllipse(ids, 10, 10)));
   });
 
+  it('placing the anchors of a live shape converts it to a path in the same history step', () => {
+    const { session, spaceId, layerId, space } = setup();
+    const rect = createRect(ids, 100, 50);
+    session.run(addNode(spaceId, layerId, rect));
+    const frame = pathFrameOf(space(), rect.id)!;
+    expect(frame.live).toBe(true);
+    const moved = frame.path.anchors.map((a, i) => (i === 0 ? { ...a, p: pt(a.p.x + 5, a.p.y) } : a));
+    session.run(setPathAnchors(spaceId, rect.id, moved));
+    const node = locateNode(space(), rect.id)!.node as PathNode;
+    expect(node.type).toBe('path');
+    expect(node.anchors[0]!.p.x).toBe(frame.path.anchors[0]!.p.x + 5);
+    session.undo();
+    expect(locateNode(space(), rect.id)!.node.type).toBe('shape');
+  });
+
   it('duplicates objects above their originals with the move applied, in one step', () => {
     const { session, spaceId, layerId, space } = setup();
     const a = createRect(ids, 10, 10);
