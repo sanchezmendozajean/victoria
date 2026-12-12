@@ -307,4 +307,48 @@ describe('Illustrator EPS saved with the Adobe_AGM procsets ("AI11EPS")', () => 
     expect(hidden.closed).toBe(true);
     expect(hidden.anchors.map((a) => [a.p.x, a.p.y])).toEqual([[20, 50], [60, 50], [60, 20]]);
   });
+
+  it('keeps every artboard of a file with several, and reads native data whose ASCII85 uses the `z` shorthand', () => {
+    const board = (name: string, x0: number, y0: number, x1: number, y1: number) => [
+      '%_/Dictionary :',
+      `%_${x0} ${y0} /RealPointRelToROrigin`,
+      '%_ (PositionPoint1) ,',
+      '%_(00000000-0000-0000-0000-000000000000) /String (ArtboardUUID) ,',
+      `%_${x1} ${y1} /RealPointRelToROrigin`,
+      '%_ (PositionPoint2) ,',
+      `%_(${name}) /UnicodeString (Name) ,`,
+      '%_; ,',
+    ];
+    // Two artboards side by side (Y up); the second one is taller and sits lower. The artwork lies inside the first one.
+    const native = ['%%BoundingBox: 20 -90 60 -50', '%%HiResBoundingBox: 20 -90 60 -50', ...board('first', 0, 0, 100, -100), ...board('second', 150, 20, 250, -150), '30 -60 m', '50 -60 l', '50 -80 l', 'h', 'n'].join('\r\n');
+    // A skippable frame of zeros before the data: its all-zero groups are written as `z`, which expands to four bytes per character.
+    const skippable = Buffer.concat([Buffer.from([0x50, 0x2a, 0x4d, 0x18, 20, 0, 0, 0]), Buffer.alloc(20)]);
+    const bytesOut = [...skippable, ...zstdCompressSync(Buffer.from(native))];
+    let packed = '';
+    for (let i = 0; i < bytesOut.length; i += 4) {
+      const chunk = bytesOut.slice(i, i + 4);
+      if (chunk.length === 4 && chunk.every((b) => b === 0)) {
+        packed += 'z';
+        continue;
+      }
+      let v = 0;
+      for (let k = 0; k < 4; k++) v = v * 256 + (chunk[k] ?? 0);
+      const digits: number[] = [];
+      for (let k = 0; k < 5; k++) {
+        digits.unshift((v % 85) + 33);
+        v = Math.floor(v / 85);
+      }
+      packed += String.fromCharCode(...digits.slice(0, chunk.length + 1));
+    }
+    expect(packed).toContain('zzzzz');
+    const lines = (packed + '~>').match(/.{1,70}/g)!.map((l) => `%${l}`);
+    const eps = [AGM, '%AI9_PrivateDataBegin', '%AI24_DataStream', ...lines, '%AI9_PrivateDataEnd'].join('\r');
+    const r = read(eps);
+    expect(r.artboards).toEqual([
+      { name: 'first', x: 0, y: 20, width: 100, height: 100 },
+      { name: 'second', x: 150, y: 0, width: 100, height: 170 },
+    ]);
+    // The origin is the top-left corner of the area the boards cover together (the second board reaches 20 pt higher than the first).
+    expect([r.width, r.height]).toEqual([250, 170]);
+  });
 });

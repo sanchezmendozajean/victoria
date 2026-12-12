@@ -1,5 +1,6 @@
 import {
   AutosavePolicy,
+  createArtboard,
   createDocument,
   DocumentSession,
   ImageStore,
@@ -336,6 +337,11 @@ export class DocumentManager {
     board.w = result.width;
     board.h = result.height;
     delete board.preset;
+    // An Illustrator file with several artboards keeps each one, at its place and with its name.
+    const boards = result.artboards ?? [];
+    if (boards.length > 0) {
+      space.artboards = boards.map((b, i) => createArtboard(this.ids, { name: b.name || names.artboard(i + 1), x: b.x, y: b.y, w: b.width, h: b.height }));
+    }
     layer.children = result.nodes as typeof layer.children;
     document.resources.gradients.push(...result.gradients);
     const opened = this.adopt(new DocumentSession(document, { ids: this.ids }), null);

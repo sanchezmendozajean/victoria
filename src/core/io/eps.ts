@@ -20,6 +20,8 @@ export interface EpsResult {
   gradients: Gradient[];
   /** Set when the file records an artboard larger than the artwork's box (the nodes are already centred in it). */
   page?: { width: number; height: number };
+  /** Every artboard of an Illustrator file (when its native data is readable), positioned in the nodes' coordinates. */
+  artboards?: EpsArtboard[];
   /** Top-level objects, bottom to top, in artboard coordinates (Y down, origin at the box corner). */
   nodes: Node[];
   /** What was skipped or approximated (already-translated strings are the caller's job: these are codes + detail). */
@@ -83,11 +85,23 @@ function xmpPageSize(text: string): { width: number; height: number } | null {
   return k && w > 0 && h > 0 ? { width: w * k, height: h * k } : null;
 }
 
+/** An artboard of the drawing: position of its top-left corner and size, pt, in the coordinates of the result's nodes. */
+export interface EpsArtboard {
+  name: string;
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
 interface IllustratorBoard {
+  /** Size of the area the artboards cover together. */
   width: number;
   height: number;
   padX: number;
   padY: number;
+  /** Every artboard of the file, in Illustrator's order. */
+  artboards: EpsArtboard[];
   /** Paths with neither fill nor stroke, in artboard coordinates: the PostScript never draws them, only the native data has them. */
   unpainted: Array<{ closed: boolean; anchors: Anchor[] }>;
 }
@@ -147,6 +161,24 @@ function unpaintedPaths(native: string, bounds: [number, number, number, number]
   return out;
 }
 
+/** The artboards in Illustrator's native data (one dictionary each, with two corner points; older files carry no UUID, so the points are what identifies it), Y up, in file order. */
+function nativeArtboards(native: string): Array<{ name: string; x0: number; y0: number; x1: number; y1: number }> {
+  const out: Array<{ name: string; x0: number; y0: number; x1: number; y1: number }> = [];
+  const number = '([-+\\d.eE]+)';
+  for (const chunk of native.split('%_/Dictionary :')) {
+    if (!chunk.includes('(PositionPoint1)')) continue;
+    const point = (n: 1 | 2) => new RegExp(`${number} ${number} /RealPointRelToROrigin\\s*%_\\s*\\(PositionPoint${n}\\)`).exec(chunk);
+    const p1 = point(1);
+    const p2 = point(2);
+    if (!p1 || !p2) continue;
+    const [a, b, c, d] = [Number(p1[1]), Number(p1[2]), Number(p2[1]), Number(p2[2])];
+    if (![a, b, c, d].every(Number.isFinite) || a === c || b === d) continue;
+    const name = /\(((?:[^()\\]|\\.)*)\) \/UnicodeString \(Name\)/.exec(chunk)?.[1]?.replace(/\\(.)/g, '$1') ?? '';
+    out.push({ name, x0: Math.min(a, c), y0: Math.min(b, d), x1: Math.max(a, c), y1: Math.max(b, d) });
+  }
+  return out;
+}
+
 /**
  * Illustrator stores its native data inside the EPS (`%AI24_DataStream`: ASCII85 of a Zstandard stream). Among it are the
  * artboard and the artwork's bounds in the same space, which give the artboard's true size and where the artwork sits on it.
@@ -167,23 +199,22 @@ function illustratorArtboard(text: string): IllustratorBoard | null {
     // The native data holds ASCII operators and is over 100 MB with images: the built-in decoder is far faster than latin1().
     const native = new TextDecoder('latin1').decode(zstdDecompress(ascii85Bytes(stop < 0 ? joined : joined.slice(0, stop))));
     const box = /^%%HiResBoundingBox:\s*(\S+)\s+(\S+)\s+(\S+)\s+(\S+)/m.exec(native);
-    const point = (n: 1 | 2) => new RegExp(`([-+\\d.eE]+) ([-+\\d.eE]+) /RealPointRelToROrigin\\s*%_\\s*\\(PositionPoint${n}\\)`).exec(native);
-    const p1 = point(1);
-    const p2 = point(2);
-    if (!box || !p1 || !p2) return null;
+    const rects = nativeArtboards(native);
+    if (!box || rects.length === 0) return null;
     const [, nx0, ny0, nx1, ny1] = box.map(Number) as [number, number, number, number, number];
-    const [ax1, ay1, ax2, ay2] = [Number(p1[1]), Number(p1[2]), Number(p2[1]), Number(p2[2])];
-    const width = Math.abs(ax2 - ax1);
-    const height = Math.abs(ay2 - ay1);
-    if (![nx0, ny0, nx1, ny1, ax1, ay1, ax2, ay2].every(Number.isFinite) || width <= 0 || height <= 0) return null;
+    if (![nx0, ny0, nx1, ny1].every(Number.isFinite)) return null;
     const r3 = (v: number) => Math.round(v * 1000) / 1000;
-    const left = Math.min(ax1, ax2);
-    const top = Math.max(ay1, ay2);
+    // The origin is the top-left corner of the area the artboards cover together (the only artboard's, in the usual case).
+    const left = Math.min(...rects.map((r) => r.x0));
+    const top = Math.max(...rects.map((r) => r.y1));
+    const width = Math.max(...rects.map((r) => r.x1)) - left;
+    const height = top - Math.min(...rects.map((r) => r.y0));
     return {
       width: r3(width),
       height: r3(height),
       padX: nx0 - left,
       padY: top - ny1,
+      artboards: rects.map((r) => ({ name: r.name, x: r3(r.x0 - left), y: r3(top - r.y1), width: r3(r.x1 - r.x0), height: r3(r.y1 - r.y0) })),
       unpainted: unpaintedPaths(native, [nx0, ny0, nx1, ny1]).map((p) => ({
         closed: p.closed,
         anchors: p.anchors.map((a) => ({ ...a, p: toBoard(a.p, left, top, r3), in: a.in && toBoard(a.in, left, top, r3), out: a.out && toBoard(a.out, left, top, r3) })),
@@ -256,7 +287,10 @@ function stripIllustrator(text: string, warnings: EpsWarning[]): string {
 
 /** Decodes ASCII85 text into bytes (anything outside the alphabet, such as whitespace, is skipped). */
 function ascii85Bytes(data: string): Uint8Array {
-  const out = new Uint8Array(Math.ceil(data.length / 5) * 4 + 4);
+  // 'z' stands for four zero bytes in one character, so the output can exceed 4/5 of the input: count them first.
+  let zeros = 0;
+  for (let i = 0; i < data.length; i++) if (data.charCodeAt(i) === 122) zeros++;
+  const out = new Uint8Array(Math.ceil((data.length - zeros) / 5) * 4 + zeros * 4 + 4);
   let n = 0;
   let v = 0;
   let count = 0;
@@ -1067,5 +1101,5 @@ export function readEps(bytes: Uint8Array, ids: IdGenerator): EpsResult {
     node.appearance = { items: [] };
     root.push(node);
   }
-  return { width: page?.width ?? bw, height: page?.height ?? bh, ...(page ? { page } : {}), gradients, nodes: root, warnings };
+  return { width: page?.width ?? bw, height: page?.height ?? bh, ...(page ? { page } : {}), ...(board ? { artboards: board.artboards } : {}), gradients, nodes: root, warnings };
 }
