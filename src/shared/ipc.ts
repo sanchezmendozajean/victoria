@@ -179,6 +179,7 @@ export const IPC = {
   exportSave: 'export:save',
   exportChooseFolder: 'export:choose-folder',
   exportWrite: 'export:write',
+  exportExisting: 'export:existing',
   exportOpenFolder: 'export:open-folder',
   printList: 'print:list',
   printRun: 'print:run',
@@ -237,6 +238,8 @@ export interface VictoriaApi {
   exportSaveFile(request: ExportSaveRequest): Promise<SaveResult | null>;
   /** Folder picker for exporting several files. null if the user cancels. Only a folder returned here can be written to. */
   chooseExportFolder(title: string): Promise<string | null>;
+  /** Which of the file names already exist in a folder returned by `chooseExportFolder` (to warn before replacing them). */
+  existingExportFiles(folder: string, names: string[]): Promise<string[]>;
   /** Writes the files into a folder returned by `chooseExportFolder`; existing files with the same name are replaced. */
   writeExportFiles(folder: string, files: ExportFile[]): Promise<ExportWriteResult>;
   /** Shows a folder returned by `chooseExportFolder` in the file manager. */

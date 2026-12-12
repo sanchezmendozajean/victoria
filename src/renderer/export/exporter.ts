@@ -5,7 +5,7 @@ import {
   exportTargets,
   FORMAT_EXTENSION,
   planFiles,
-  safeFileName,
+    safeFileName,
   writePdf,
   writeSvg,
   type Artboard,
@@ -40,9 +40,11 @@ export interface ExportOptions {
   pdfSinglePdf: boolean;
   /** Resolution (ppi) of the pictures that stand for shadows, glows and blur in a PDF. */
   pdfEffectPpi: number;
+  /** Text put before each artboard's name in the file names (empty: «Documento-Mesa»). */
+  prefix: string;
 }
 
-export const DEFAULT_EXPORT_OPTIONS: ExportOptions = { background: 'transparent', includeBleed: false, jpgQuality: 90, minifySvg: false, pdfSinglePdf: true, pdfEffectPpi: 150 };
+export const DEFAULT_EXPORT_OPTIONS: ExportOptions = { prefix: '', background: 'transparent', includeBleed: false, jpgQuality: 90, minifySvg: false, pdfSinglePdf: true, pdfEffectPpi: 150 };
 
 export interface ExportJob {
   document: Document;
@@ -79,6 +81,21 @@ export function countFiles(targets: readonly ExportTarget[], outputs: readonly O
   return outputs.reduce((n, o) => n + (o.format === 'pdf' && options.pdfSinglePdf ? (targets.length > 0 ? 1 : 0) : targets.length), 0);
 }
 
+/** The names of the files the job will write, in order (what `generateExport` produces, without making them). */
+export function plannedNames(job: Pick<ExportJob, 'documentName' | 'targets' | 'outputs' | 'options'>): string[] {
+  const { targets, outputs, options } = job;
+  const withSpaceName = new Set(targets.map((t) => t.space.id)).size > 1;
+  const names: string[] = [];
+  for (const output of outputs) {
+    if (output.format === 'pdf' && options.pdfSinglePdf) {
+      if (targets.length > 0) names.push(`${safeFileName(job.documentName)}${output.suffix}.pdf`);
+      continue;
+    }
+    for (const planned of planFiles({ documentName: job.documentName, targets, format: output.format, suffix: output.suffix, withSpaceName, prefix: options.prefix })) names.push(planned.name);
+  }
+  return names;
+}
+
 /** Makes every file of the job in memory. Throws `ExportError` when a picture would be too large. */
 export async function generateExport(job: ExportJob): Promise<ExportReport> {
   const { document, session, targets, outputs, options } = job;
@@ -105,7 +122,7 @@ export async function generateExport(job: ExportJob): Promise<ExportReport> {
       finished({ name: `${safeFileName(job.documentName)}${output.suffix}.pdf`, bytes: result.bytes });
       continue;
     }
-    for (const planned of planFiles({ documentName: job.documentName, targets, format: output.format, suffix: output.suffix, withSpaceName })) {
+    for (const planned of planFiles({ documentName: job.documentName, targets, format: output.format, suffix: output.suffix, withSpaceName, prefix: options.prefix })) {
       const { space, artboard } = planned.target;
       let bytes: Uint8Array;
       if (output.format === 'png' || output.format === 'jpg') {

@@ -4,7 +4,7 @@ import { NumberInput } from '../components/NumberInput';
 import { Icon } from '../components/Icon';
 import { useDocuments } from '../documents';
 import { ExportError } from '../export/raster';
-import { countFiles, DEFAULT_EXPORT_OPTIONS, generateExport, type BackgroundChoice, type ExportOptions, type OutputSpec } from '../export/exporter';
+import { countFiles, DEFAULT_EXPORT_OPTIONS, generateExport, plannedNames, type BackgroundChoice, type ExportOptions, type OutputSpec } from '../export/exporter';
 import { deliver, type Destination } from '../export/deliver';
 import { t, type TranslationKey } from '../i18n';
 import { getPreferences, usePreferences } from '../prefs/preferences';
@@ -39,10 +39,12 @@ async function runJob(job: Parameters<typeof generateExport>[0], destination: (c
   // A folder is asked for before the work, a single file after it (the dialog needs the bytes).
   const upfront = total > 1 ? await destination(total) : null;
   if (total > 1 && !upfront) return false;
+  if (upfront?.kind === 'folder' && !(await confirmReplace(upfront.folder, plannedNames(job)))) return false;
   try {
     const report = await generateExport({ ...job, onProgress: (done, count) => setProgress(t('export.running', { done, total: count })) });
     const target = upfront ?? (await destination(report.files.length));
     if (!target) return false;
+    if (!upfront && target.kind === 'folder' && !(await confirmReplace(target.folder, report.files.map((f) => f.name)))) return false;
     const delivery = await deliver(report.files, target);
     if (!delivery) return false;
     const lines = [report.files.length === 1 ? t('export.doneOne') : t('export.done', { n: delivery.written.length }), ...report.warnings.map((w) => t(`export.warn.${w.code}` as TranslationKey))];
@@ -54,6 +56,26 @@ async function runJob(job: Parameters<typeof generateExport>[0], destination: (c
     await askUser({ title: t('dialog.error'), message: t('export.failed', { reason }), buttons: [{ id: 'ok', label: t('dialog.ok'), variant: 'primary' }] });
     return false;
   }
+}
+
+const MAX_LISTED = 30;
+
+/** Lists the files that already exist in the folder (at most 30, then «N archivos más») and asks before they are replaced. */
+async function confirmReplace(folder: string, names: string[]): Promise<boolean> {
+  const existing = await window.victoria.existingExportFiles(folder, names).catch(() => [] as string[]);
+  if (existing.length === 0) return true;
+  const items = existing.slice(0, MAX_LISTED);
+  if (existing.length > MAX_LISTED) items.push(t('export.replaceMore', { n: existing.length - MAX_LISTED }));
+  const answer = await askUser({
+    title: t('export.replaceTitle'),
+    message: t(existing.length === 1 ? 'export.replaceOne' : 'export.replaceMany', { n: existing.length }),
+    items,
+    buttons: [
+      { id: 'cancel', label: t('dialog.cancel') },
+      { id: 'replace', label: t('export.replace'), variant: 'primary' },
+    ],
+  });
+  return answer === 'replace';
 }
 
 function ExportForm({ mode }: { mode: 'as' | 'screens' }) {
@@ -75,6 +97,7 @@ function ExportForm({ mode }: { mode: 'as' | 'screens' }) {
     includeBleed: memory.includeBleed,
     jpgQuality: memory.jpgQuality,
     minifySvg: memory.minifySvg,
+    prefix: memory.prefix,
     pdfSinglePdf: mode === 'as' ? memory.pdfSinglePdf : false,
     pdfEffectPpi: memory.pdfEffectPpi,
   });
@@ -96,7 +119,7 @@ function ExportForm({ mode }: { mode: 'as' | 'screens' }) {
 
   const run = async () => {
     if (busy) return;
-    const common = { background: options.background, includeBleed: options.includeBleed, jpgQuality: options.jpgQuality, minifySvg: options.minifySvg, pdfEffectPpi: options.pdfEffectPpi };
+    const common = { background: options.background, includeBleed: options.includeBleed, jpgQuality: options.jpgQuality, minifySvg: options.minifySvg, prefix: options.prefix, pdfEffectPpi: options.pdfEffectPpi };
     usePreferences.getState().set({ exportMemory: { ...memory, ...common, ...(mode === 'as' ? { format, scope, ppi, pdfSinglePdf: options.pdfSinglePdf } : { rows, openWhenDone }) } });
     setBusy(t('export.running', { done: 0, total: 0 }));
     const finished = await runJob(
@@ -128,6 +151,22 @@ function ExportForm({ mode }: { mode: 'as' | 'screens' }) {
       <button type="button" className="vc-dialog__button" data-testid="export-choose-folder" onClick={() => void pickFolder(setFolder)}>
         <Icon id="folder" size={12} /> {t('export.chooseFolder')}
       </button>
+    </div>
+  );
+
+  const prefixRow = (
+    <div className="vc-form__row">
+      <label>{t('export.prefix')}</label>
+      <input
+        className="vc-export__prefix"
+        type="text"
+        value={options.prefix}
+        maxLength={60}
+        placeholder={t('export.prefixPlaceholder')}
+        aria-label={t('export.prefix')}
+        data-testid="export-prefix"
+        onChange={(event) => patch({ prefix: event.target.value })}
+      />
     </div>
   );
 
@@ -199,6 +238,7 @@ function ExportForm({ mode }: { mode: 'as' | 'screens' }) {
             {format === 'svg' && <CheckRow checked={options.minifySvg} onChange={(minifySvg) => patch({ minifySvg })} label={t('export.minify')} testId="export-minify" />}
             {format === 'pdf' && <NumberRow label={t('export.pdfEffectPpi')} value={options.pdfEffectPpi} onCommit={(v) => patch({ pdfEffectPpi: Math.min(600, Math.max(72, Math.round(v))) })} testId="export-pdf-effect-ppi" min={72} max={600} suffix={t('export.ppi')} />}
             {format === 'pdf' && scope !== 'active-artboard' && <CheckRow checked={options.pdfSinglePdf} onChange={(pdfSinglePdf) => patch({ pdfSinglePdf })} label={t('export.pdfSingle')} testId="export-pdf-single" />}
+            {!(format === 'pdf' && options.pdfSinglePdf && scope !== 'active-artboard') && prefixRow}
           </>
         ) : (
           <>
@@ -266,6 +306,7 @@ function ExportForm({ mode }: { mode: 'as' | 'screens' }) {
               <Icon id="plus" size={12} /> {t('export.addFormat')}
             </button>
             {backgroundRow}
+            {prefixRow}
             {folderRow}
             <CheckRow checked={openWhenDone} onChange={setOpenWhenDone} label={t('export.openWhenDone')} testId="export-open" />
           </>

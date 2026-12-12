@@ -5,7 +5,7 @@ import { DialogTitle } from './DialogTitle';
 import { Icon, type IconId } from './Icon';
 import './DialogHost.css';
 
-const BUTTON_ICONS: Record<string, IconId> = { cancel: 'close', ok: 'check', save: 'save', delete: 'delete', discard: 'close' };
+const BUTTON_ICONS: Record<string, IconId> = { cancel: 'close', ok: 'check', save: 'save', delete: 'delete', discard: 'close', replace: 'export' };
 
 /** Renders the first queued modal dialog (specs/10 · Diálogo: title 13 px, buttons at the right). */
 export function DialogHost() {

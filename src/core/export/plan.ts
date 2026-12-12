@@ -53,7 +53,13 @@ export interface PlanInput {
   suffix?: string;
   /** True when the targets come from several Spaces: the Space name joins the file name. */
   withSpaceName?: boolean;
+  /** When not empty, files are named `[prefix][artboard name]` (no document or Space name). */
+  prefix?: string;
 }
+
+/** A user's file-name prefix: forbidden characters become `_`; spaces and dots are kept as typed. */
+// eslint-disable-next-line no-control-regex
+export const safePrefix = (prefix: string): string => prefix.replace(/[<>:"/\\|?*\u0000-\u001f]/g, '_').slice(0, 60);
 
 /**
  * One file name per target: `Documento-Mesa 1.png`, with the Space name when there are several Spaces.
@@ -63,8 +69,9 @@ export function planFiles(input: PlanInput): PlannedFile[] {
   const ext = FORMAT_EXTENSION[input.format];
   const used = new Set<string>();
   return input.targets.map((target) => {
-    const parts = [input.documentName, ...(input.withSpaceName ? [target.space.name] : []), target.artboard.name].map((p) => safeFileName(p, '')).filter((p) => p.length > 0);
-    const base = `${parts.join('-') || 'Sin título'}${input.suffix ?? ''}`;
+    const prefix = safePrefix(input.prefix ?? '');
+    const parts = prefix ? [safeFileName(target.artboard.name, 'Sin título')] : [input.documentName, ...(input.withSpaceName ? [target.space.name] : []), target.artboard.name].map((p) => safeFileName(p, '')).filter((p) => p.length > 0);
+    const base = `${prefix}${parts.join('-') || 'Sin título'}${input.suffix ?? ''}`;
     let name = `${base}.${ext}`;
     for (let i = 2; used.has(name.toLowerCase()); i++) name = `${base}-${i}.${ext}`;
     used.add(name.toLowerCase());

@@ -76,6 +76,7 @@ export function registerIpc(ctx: IpcContext): void {
     const win = fromAppWindow(event);
     return win ? files.exportChooseFolder(win, title) : null;
   });
+  ipcMain.handle(IPC.exportExisting, async (event, folder: unknown, names: unknown) => (fromAppWindow(event) ? files.exportExisting(folder, names) : []));
   ipcMain.handle(IPC.exportWrite, async (event, folder: unknown, list: unknown) => (fromAppWindow(event) ? files.exportWrite(folder, list) : { written: [], failed: [] }));
   ipcMain.handle(IPC.exportOpenFolder, async (event, folder: unknown) => {
     if (fromAppWindow(event)) await files.exportOpenFolder(folder);

@@ -43,6 +43,8 @@ export interface ExportMemory {
   includeBleed: boolean;
   jpgQuality: number;
   minifySvg: boolean;
+  /** Prefix of the exported file names. */
+  prefix: string;
   pdfSinglePdf: boolean;
   /** Resolution (ppi) of the pictures that stand for shadows, glows and blur in a PDF. */
   pdfEffectPpi: number;
@@ -62,6 +64,7 @@ export const DEFAULT_EXPORT_MEMORY: ExportMemory = {
   includeBleed: false,
   jpgQuality: 90,
   minifySvg: false,
+  prefix: '',
   pdfSinglePdf: true,
   pdfEffectPpi: 150,
   rows: [{ format: 'png', ppi: 72, suffix: '' }],
@@ -87,6 +90,7 @@ function sanitizeExportMemory(raw: unknown): ExportMemory {
     includeBleed: typeof e.includeBleed === 'boolean' ? e.includeBleed : d.includeBleed,
     jpgQuality: num(e.jpgQuality, 1, 100, d.jpgQuality),
     minifySvg: typeof e.minifySvg === 'boolean' ? e.minifySvg : d.minifySvg,
+    prefix: typeof e.prefix === 'string' ? e.prefix.slice(0, 60) : d.prefix,
     pdfSinglePdf: typeof e.pdfSinglePdf === 'boolean' ? e.pdfSinglePdf : d.pdfSinglePdf,
     pdfEffectPpi: num(e.pdfEffectPpi, 72, 600, d.pdfEffectPpi),
     rows: rows.length > 0 ? rows : d.rows,

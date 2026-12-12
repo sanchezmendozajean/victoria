@@ -33,6 +33,7 @@
   gap: 6px;
   justify-content: flex-start;
 }
+.vc-export__prefix,
 .vc-export__suffix {
   flex: 1;
   min-width: 0;

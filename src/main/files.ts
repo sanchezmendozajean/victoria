@@ -271,6 +271,17 @@ export async function exportChooseFolder(win: BrowserWindow, title: unknown): Pr
   return folder;
 }
 
+export async function exportExisting(folder: unknown, names: unknown): Promise<string[]> {
+  if (typeof folder !== "string" || !exportFolders.has(folder)) throw new Error("Folder not chosen by the user");
+  if (!Array.isArray(names)) throw new Error("Invalid export names");
+  const found: string[] = [];
+  for (const name of names) {
+    if (!isPlainName(name)) continue;
+    if (await stat(path.join(folder, name)).then((s) => s.isFile(), () => false)) found.push(name);
+  }
+  return found;
+}
+
 export async function exportWrite(folder: unknown, files: unknown): Promise<ExportWriteResult> {
   if (typeof folder !== "string" || !exportFolders.has(folder)) throw new Error("Folder not chosen by the user");
   if (!Array.isArray(files)) throw new Error("Invalid export files");

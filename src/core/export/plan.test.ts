@@ -43,6 +43,14 @@ describe('file names', () => {
     expect(files.map((f) => f.name)).toEqual(['Cartel-Mesa 1@2x.png', 'Cartel-Mesa 1@2x-2.png', 'Cartel-mesa 1@2x-3.png', 'Cartel-Logo_2@2x.png']);
   });
 
+  it('names files [prefix][artboard] when a prefix is given, keeping suffix and uniqueness', () => {
+    const targets = [target('Web', 'arrow'), target('Móvil', 'arrow'), target('Web', 'back/2')];
+    const files = planFiles({ documentName: 'Doc', targets, format: 'svg', prefix: 'ic_', withSpaceName: true });
+    expect(files.map((f) => f.name)).toEqual(['ic_arrow.svg', 'ic_arrow-2.svg', 'ic_back_2.svg']);
+    expect(planFiles({ documentName: 'Doc', targets: [targets[0]!], format: 'png', prefix: 'a/b ', suffix: '@2x' })[0]!.name).toBe('a_b arrow@2x.png');
+    expect(planFiles({ documentName: 'Doc', targets: [targets[0]!], format: 'png', prefix: '' })[0]!.name).toBe('Doc-arrow.png');
+  });
+
   it('adds the Space name when exporting several Spaces', () => {
     const files = planFiles({ documentName: 'Doc', targets: [target('Web', 'Inicio'), target('Móvil', 'Inicio')], format: 'svg', withSpaceName: true });
     expect(files.map((f) => f.name)).toEqual(['Doc-Web-Inicio.svg', 'Doc-Móvil-Inicio.svg']);

@@ -102,6 +102,8 @@
   color: var(--text-muted);
 }
 .vc-dialog__items {
+  max-height: 50vh;
+  overflow-y: auto;
   margin-bottom: 12px;
   padding: 6px 8px 6px 24px;
   background: var(--bg-input);

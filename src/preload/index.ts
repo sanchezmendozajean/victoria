@@ -36,6 +36,7 @@ const api: VictoriaApi = {
   readLinkedImage: (file) => ipcRenderer.invoke(IPC.readLinkedImage, file),
   exportSaveFile: (request) => ipcRenderer.invoke(IPC.exportSave, request),
   chooseExportFolder: (title) => ipcRenderer.invoke(IPC.exportChooseFolder, title),
+  existingExportFiles: (folder, names) => ipcRenderer.invoke(IPC.exportExisting, folder, names),
   writeExportFiles: (folder, files) => ipcRenderer.invoke(IPC.exportWrite, folder, files),
   openExportFolder: (folder) => ipcRenderer.invoke(IPC.exportOpenFolder, folder),
   listPrinters: () => ipcRenderer.invoke(IPC.printList),
