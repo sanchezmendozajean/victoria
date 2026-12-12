@@ -1,6 +1,6 @@
 # Changelog
 
-## Sin publicar
+## 1.1.0 — Mesas de Illustrator, prefijo al exportar
 - **Exportar con prefijo**: campo «Prefijo» en Exportar como… y Exportar para pantallas…; los archivos se llaman `[prefijo][nombre de mesa]` (sin prefijo, `Documento-Mesa` como antes). Se recuerda entre sesiones.
 - **Aviso antes de reemplazar**: al exportar a una carpeta se comprueba qué archivos ya existen y se muestra la lista (máximo 30, luego «N archivos más») para confirmar o cancelar.
 - **Anclas de formas vivas**: los campos X/Y de la barra de control y las flechas del teclado (Mayús = 10) ya funcionan sobre las anclas de un rectángulo, elipse, etc.; la forma pasa a trazado en el mismo paso de historial (si se mueven todas sus anclas, la forma se desplaza y sigue viva).
