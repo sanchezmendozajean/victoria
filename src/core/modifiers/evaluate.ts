@@ -198,7 +198,7 @@ export interface GroupPaint {
  * (identity transform) in the group's own coordinates; null when the group has nothing to paint.
  */
 export function groupPaint(node: Node): GroupPaint | null {
-  if (node.type !== 'group') return null;
+  if (node.type !== 'group' && node.type !== 'clipGroup') return null;
   syncFontEpoch();
   if (groupPaintCache.has(node)) return groupPaintCache.get(node) ?? null;
   const result = computeGroupPaint(node);
@@ -206,7 +206,7 @@ export function groupPaint(node: Node): GroupPaint | null {
   return result;
 }
 
-function computeGroupPaint(node: Node & { type: 'group' }): GroupPaint | null {
+function computeGroupPaint(node: Node & { type: 'group' | 'clipGroup' }): GroupPaint | null {
   const items = node.appearance.items;
   if (!items.some((i) => i.kind !== 'modifier')) return null;
   if (evaluateNode(node)?.groupAsShape === true) return null;

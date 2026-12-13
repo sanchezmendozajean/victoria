@@ -454,8 +454,10 @@ function nodeOps(node: Node, cull: Rect, ctx: Context): SceneOp | null {
         const ops = items.length > 0 ? geometryOps({ ...mask, appearance: { items } }, ctx) : [];
         return ops.length > 0 ? [group(mask.transform, 1, 'normal', ops)] : [];
       };
-      const behind = maskOps(plain ? ['fill'] : []);
-      const over = maskOps(plain ? ['stroke'] : ['fill', 'stroke', 'modifier']);
+      // The group's own appearance (fill, stroke, glow...) goes on the silhouette of the clipped result.
+      const own = groupPaint(node);
+      const behind = [...(own?.below ? geometryOps(own.below, ctx) : []), ...maskOps(plain ? ['fill'] : [])];
+      const over = [...maskOps(plain ? ['stroke'] : ['fill', 'stroke', 'modifier']), ...(own?.above ? geometryOps(own.above, ctx) : [])];
       if (behind.length === 0 && over.length === 0) {
         clip = clipPath;
         children = childOps(rest, localCull, ctx);

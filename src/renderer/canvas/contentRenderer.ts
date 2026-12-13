@@ -578,6 +578,9 @@ function drawNode(env: Env, node: Node, cull: Rect, layer: Layer, alpha: number,
           ctx.setTransform(saved);
         };
         const plain = mask.appearance.items.every((i) => i.kind === 'fill' || i.kind === 'stroke');
+        // The group's own appearance (fill, stroke, glow...) is painted on the silhouette of the clipped result.
+        const own = env.outline || layer.outline ? null : groupPaint(node);
+        if (own?.below) paintGeometry(env, own.below, layer, a);
         paintMask(plain ? ['fill'] : []);
         ctx.save();
         const saved = ctx.getTransform();
@@ -588,6 +591,7 @@ function drawNode(env: Env, node: Node, cull: Rect, layer: Layer, alpha: number,
         ctx.restore();
         // With modifiers the items cannot be split, so the whole appearance goes on top.
         paintMask(plain ? ['stroke'] : ['fill', 'stroke', 'modifier']);
+        if (own?.above) paintGeometry(env, own.above, layer, a);
       }
       break;
     }
