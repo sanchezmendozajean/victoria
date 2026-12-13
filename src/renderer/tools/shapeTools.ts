@@ -49,6 +49,8 @@ interface PointerLike {
 export function createShapeTool(id: ToolId, kind: ShapeToolKind): Tool {
   let press: Press | null = null;
   let spaceDown = false;
+  /** The hover showed snap guides that must be cleared once the cursor leaves or the press starts. */
+  let hoverSnap = false;
 
   function end(host: ToolHost): void {
     press = null;
@@ -95,17 +97,31 @@ export function createShapeTool(id: ToolId, kind: ShapeToolKind): Tool {
     onPointerDown(event, host) {
       if (event.button !== 0 || !host.session) return;
       const start = snapTo(host, event.doc);
+      hoverSnap = false;
       press = { screen: event.screen, start, last: event.doc, key: host.gestureKey(), dragging: false, id: null, lockedR2: null, modifiers: { shift: false, alt: false, ctrl: false } };
     },
 
     onPointerMove(event, host) {
       const p = press;
-      if (!p) return;
+      if (!p) {
+        // Smart guides while hovering: they show where the press would start.
+        if (host.session) {
+          snapTo(host, event.doc);
+          hoverSnap = true;
+        }
+        return;
+      }
       if (!p.dragging && dragged(event.screen, p.screen)) p.dragging = true;
       if (!p.dragging) return;
       if (spaceDown) p.start = { x: p.start.x + event.doc.x - p.last.x, y: p.start.y + event.doc.y - p.last.y };
       p.last = event.doc;
       redraw(event, host, p);
+    },
+
+    onLeave(host) {
+      if (!hoverSnap) return;
+      host.setSnapLines(null);
+      hoverSnap = false;
     },
 
     onPointerUp(_event, host) {
