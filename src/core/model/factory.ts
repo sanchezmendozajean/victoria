@@ -76,7 +76,8 @@ export function createGroup(ids: IdGenerator, children: GroupNode['children']): 
 }
 
 export function createClipGroup(ids: IdGenerator, children: ClipGroupNode['children'] = []): ClipGroupNode {
-  return { ...baseNode(ids), type: 'clipGroup', children };
+  // Like a group, it starts without fill or stroke of its own.
+  return { ...baseNode(ids), type: 'clipGroup', children, appearance: { items: [] } };
 }
 
 export function createRect(ids: IdGenerator, w: number, h: number, radius = 0): ShapeNode {
