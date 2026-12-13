@@ -31,6 +31,27 @@ import './PrintDialog.css';
 /** What the user chose last time, per document: the dialog opens as it was left (Illustrator remembers it too). */
 const remembered = new Map<string, RememberedPrint>();
 
+/** The last printer (or PDF) chosen in any document, kept across restarts. */
+const LAST_DESTINATION_KEY = 'victoria.print.destination';
+
+/** The saved destination as a settings patch; null when none was ever chosen, so the document's own value stands. */
+function lastDestination(): Pick<PrintSettings, 'destination'> | null {
+  try {
+    const destination = localStorage.getItem(LAST_DESTINATION_KEY);
+    return destination === null ? null : { destination };
+  } catch {
+    return null;
+  }
+}
+
+function saveLastDestination(name: string): void {
+  try {
+    localStorage.setItem(LAST_DESTINATION_KEY, name);
+  } catch {
+    // Storage can be unavailable; the choice then lasts for the session only.
+  }
+}
+
 const alert = (message: string) => askUser({ title: t('dialog.error'), message, buttons: [{ id: 'ok', label: t('dialog.ok'), variant: 'primary' }] });
 
 /** Archivo › Imprimir… (Ctrl+P): own dialog with a vector preview; the pages go to the printer at their real size. */
@@ -104,7 +125,7 @@ function PrintForm() {
   const [settings, setSettings] = useState<PrintSettings>(() => {
     const board = activeSpace?.artboards.find((a) => a.id === activeBoardId) ?? activeSpace?.artboards[0];
     const documentBleed = board ? Math.round((Math.max(board.bleed.top, board.bleed.right, board.bleed.bottom, board.bleed.left) / mmToPt(1)) * 10) / 10 : 0;
-    return { ...DEFAULT_PRINT_SETTINGS, bleedMm: documentBleed > 0 ? documentBleed : DEFAULT_BLEED_MM, ...remembered.get(open.id) };
+    return { ...DEFAULT_PRINT_SETTINGS, bleedMm: documentBleed > 0 ? documentBleed : DEFAULT_BLEED_MM, ...remembered.get(open.id), ...lastDestination() };
   });
   const [printers, setPrinters] = useState<PrinterEntry[] | null>(null);
   const [pageIndex, setPageIndex] = useState(0);
@@ -276,7 +297,10 @@ function PrintForm() {
           <div className="vc-print__settings">
             <Section title={t('print.section.printer')}>
               <Row icon="print" label={t('print.destination')}>
-                <Choice<string> value={destination} onChange={(d) => patch({ destination: d })} label={t('print.destination')} testId="print-destination" icon={toPdf ? 'file' : 'print'} options={destinationOptions} />
+                <Choice<string> value={destination} onChange={(d) => {
+                    saveLastDestination(d);
+                    patch({ destination: d });
+                  }} label={t('print.destination')} testId="print-destination" icon={toPdf ? 'file' : 'print'} options={destinationOptions} />
               </Row>
               <Row>
                 {toPdf ? null : (
