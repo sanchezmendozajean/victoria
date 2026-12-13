@@ -208,7 +208,7 @@ export function groupPaint(node: Node): GroupPaint | null {
 
 function computeGroupPaint(node: Node & { type: 'group' | 'clipGroup' }): GroupPaint | null {
   const items = node.appearance.items;
-  if (!items.some((i) => i.kind !== 'modifier')) return null;
+  if (items.length === 0) return null;
   if (evaluateNode(node)?.groupAsShape === true) return null;
   const shapes: BooleanShape[] = [];
   visibleLeafShapes(node, [1, 0, 0, 1, 0, 0], shapes);
@@ -223,8 +223,10 @@ function computeGroupPaint(node: Node & { type: 'group' | 'clipGroup' }): GroupP
   if (subpaths.length === 0) return null;
   const split = Math.max(0, Math.min(items.length, node.appearance.contentIndex ?? items.length));
   const side = (kind: 'below' | 'above', part: typeof items): Node | null => {
-    if (!part.some((i) => i.kind !== 'modifier')) return null;
-    const base = { ...node, id: `${node.id}:${kind}`, transform: [1, 0, 0, 1, 0, 0] as Matrix, opacity: 1, blendMode: 'normal' as const, trace: undefined, appearance: { items: part } };
+    if (part.length === 0) return null;
+    // Only effects: the silhouette of the content is what they cast from.
+    const cast: typeof items = part.some((i) => i.kind !== 'modifier') ? [] : [{ kind: 'fill', paint: { type: 'solid', color: { model: 'rgb', values: [0, 0, 0] } }, opacity: 1, modifiers: [], castOnly: true }];
+    const base = { ...node, id: `${node.id}:${kind}`, transform: [1, 0, 0, 1, 0, 0] as Matrix, opacity: 1, blendMode: 'normal' as const, trace: undefined, appearance: { items: [...part, ...cast] } };
     const children = subpaths.map((s, i) => ({ ...base, id: `${base.id}:${i}`, type: 'path' as const, closed: true, anchors: s.anchors }));
     return { ...base, type: 'compound', children, fillRule } as unknown as Node;
   };

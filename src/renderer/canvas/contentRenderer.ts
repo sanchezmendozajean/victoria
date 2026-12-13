@@ -486,7 +486,7 @@ function paintAppearance(env: Env, path: Path2D, rule: CanvasFillRule, appearanc
       }, visible > 1);
     }
     appearance.items.forEach((item, index) => {
-      if (item.kind === 'modifier' || item.opacity <= 0 || item.visible === false) return; // modifiers act through the evaluated geometry and effects
+      if (item.kind === 'modifier' || item.opacity <= 0 || item.visible === false || (item.kind === 'fill' && item.castOnly)) return; // modifiers act through the evaluated geometry and effects
       const sh = shapeOf(index);
       withBlur(env, sh.effects, () => {
         // Effects of this fill or stroke alone are cast by it only.

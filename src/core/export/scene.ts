@@ -413,7 +413,7 @@ function geometryOps(node: Node, ctx: Context): SceneOp[] {
   }
 
   node.appearance.items.forEach((item, index) => {
-    if (item.kind === 'modifier' || item.opacity <= 0 || item.visible === false) return;
+    if (item.kind === 'modifier' || item.opacity <= 0 || item.visible === false || (item.kind === 'fill' && item.castOnly)) return;
     const sh = shapeOf(index);
     const own: SceneOp[] = [];
     for (const effect of sh.effects.filter(isCast)) own.push(group(IDENTITY, 1, 'normal', silhouetteOps(item, sh), null, effectOf(effect, item.opacity)));

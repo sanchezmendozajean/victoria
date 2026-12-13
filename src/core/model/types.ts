@@ -60,7 +60,8 @@ export interface ModifierInstance {
 
 export type AppearanceItem =
   /** `visible: false` hides the fill or stroke without deleting it (absent = shown). */
-  | { kind: 'fill'; paint: Paint; opacity: number; modifiers: ModifierInstance[]; visible?: boolean }
+  /** `castOnly` (synthetic, never saved): the fill is not painted, it only gives effects a silhouette to cast from. */
+  | { kind: 'fill'; paint: Paint; opacity: number; modifiers: ModifierInstance[]; visible?: boolean; castOnly?: boolean }
   | { kind: 'stroke'; paint: Paint; stroke: StrokeStyle; opacity: number; modifiers: ModifierInstance[]; visible?: boolean }
   | { kind: 'modifier'; mod: ModifierInstance };
 
