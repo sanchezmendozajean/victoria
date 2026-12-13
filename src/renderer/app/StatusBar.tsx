@@ -1,6 +1,6 @@
 import { useBusy } from './busy';
 import { useShortcuts } from './useShortcuts';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { getActiveSpace, MAX_ZOOM, MIN_ZOOM, ZOOM_STEPS } from '../../core';
 import { canvasApi } from '../canvas/api';
 import { formatLength } from '../canvas/units';
@@ -42,6 +42,16 @@ export function StatusBar() {
   const activeId = space ? (activeArtboard[space.id] ?? artboards[0]?.id) : undefined;
   const artboardIndex = Math.max(0, artboards.findIndex((a) => a.id === activeId));
   const artboard = artboards[artboardIndex];
+
+  // Progress of the update download in the background (null when none is running).
+  const [download, setDownload] = useState<{ version: string; percent: number } | null>(null);
+  useEffect(
+    () =>
+      window.victoria.onUpdateState((state) => {
+        setDownload(state.status === 'downloading' ? { version: state.version, percent: state.percent } : null);
+      }),
+    [],
+  );
 
   const [menu, setMenu] = useState<{ entries: MenuEntry[]; anchor: Anchor } | null>(null);
   const [editing, setEditing] = useState<string | null>(null);
@@ -163,6 +173,16 @@ export function StatusBar() {
         <div className="vc-statusbar__cell vc-statusbar__notice" data-testid="status-svg-notice" role="status" {...tip(notice)}>
           <Icon id="info" size={14} className="vc-statusbar__icon" />
           <span>{notice}</span>
+        </div>
+      )}
+      {download && (
+        <div className="vc-statusbar__cell" data-testid="status-update" role="status" {...tip(t('update.downloadingDetail'))}>
+          <Icon id="cloud-check" size={14} className="vc-statusbar__icon" />
+          <span>{t('update.downloadingStatus', { version: download.version })}</span>
+          <div className="vc-statusbar__progress" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={download.percent}>
+            <i style={{ width: `${download.percent}%` }} />
+          </div>
+          <span className="vc-statusbar__percent">{download.percent}%</span>
         </div>
       )}
       {busy && (

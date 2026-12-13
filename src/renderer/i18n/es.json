@@ -826,6 +826,7 @@
   "update.upToDateTitle": "Victoria está al día",
   "update.upToDateDetail": "Tienes la versión {version}, la más reciente.",
   "update.downloadingTitle": "Descargando la versión {version}",
+  "update.downloadingStatus": "Descargando actualización {version}",
   "update.downloadingDetail": "Sigues trabajando con normalidad: te avisaremos cuando esté lista para instalarse.",
   "update.errorTitle": "No se pudo buscar actualizaciones",
   "update.unsupported.dev": "Las actualizaciones automáticas solo funcionan en la aplicación instalada, no en desarrollo.",

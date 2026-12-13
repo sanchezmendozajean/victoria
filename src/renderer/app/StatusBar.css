@@ -92,6 +92,26 @@
   border-radius: 50%;
 }
 
+.vc-statusbar__progress {
+  width: 120px;
+  height: 6px;
+  overflow: hidden;
+  background: var(--bg-input);
+  border: 1px solid var(--border);
+  border-radius: 3px;
+}
+.vc-statusbar__progress i {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+  transition: width 0.2s linear;
+}
+.vc-statusbar__percent {
+  min-width: 3ch;
+  text-align: right;
+  color: var(--text);
+}
+
 .vc-statusbar__notice {
   min-width: 0;
   max-width: 52%;
