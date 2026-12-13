@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.1.1 — Impresora recordada, progreso de actualización
+- **Imprimir**: el diálogo recuerda la última impresora (o «Guardar como PDF») elegida, en cualquier documento y entre sesiones.
+- **Barra de estado**: mientras se descarga una actualización se muestra una barra de progreso con el porcentaje.
+- **Formas**: las herramientas de formas muestran las guías inteligentes al pasar el cursor, como la pluma.
+
 ## 1.1.0 — Mesas de Illustrator, prefijo al exportar
 - **Exportar con prefijo**: campo «Prefijo» en Exportar como… y Exportar para pantallas…; los archivos se llaman `[prefijo][nombre de mesa]` (sin prefijo, `Documento-Mesa` como antes). Se recuerda entre sesiones.
 - **Aviso antes de reemplazar**: al exportar a una carpeta se comprueba qué archivos ya existen y se muestra la lista (máximo 30, luego «N archivos más») para confirmar o cancelar.
