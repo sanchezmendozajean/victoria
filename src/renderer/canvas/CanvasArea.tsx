@@ -1,3 +1,4 @@
+import { boardAt } from '../tools/artboardTool';
 import { useEffect, useRef } from 'react';
 import { frameOf, getActiveSpace } from '../../core';
 import { askUser } from '../app/dialogs';
@@ -77,6 +78,14 @@ export function CanvasArea() {
         onCursor: (doc) => {
           pendingCursor = doc;
           schedule();
+        },
+        onCanvasPress: (doc) => {
+          // Like Illustrator: clicking on a board makes it the active one, whatever the tool.
+          const session = manager.active?.session;
+          if (!session) return;
+          const space = getActiveSpace(session.document);
+          const board = boardAt(space, doc);
+          if (board && useUi.getState().activeArtboard[space.id] !== board.id) useUi.getState().setActiveArtboard(space.id, board.id);
         },
         confirm: (spec) => askUser(spec),
         onIsolation: (id) => {

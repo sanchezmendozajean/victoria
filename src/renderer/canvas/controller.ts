@@ -86,6 +86,8 @@ export interface CanvasCallbacks {
   onView(view: Viewport): void;
   /** Cursor position in Space points, or null when it leaves the canvas. */
   onCursor(doc: Vec2 | null): void;
+  /** A primary press on the canvas with any tool: the artboard under it becomes the active one. */
+  onCanvasPress(doc: Vec2): void;
   /** Modal question (live shape conversion…). */
   confirm(spec: DialogSpec): Promise<string>;
   onIsolation(id: string | null): void;
@@ -894,6 +896,7 @@ export class CanvasController implements ToolHost, CanvasApi {
       }
     }
 
+    if (e.button === 0 && !viewTool) this.callbacks.onCanvasPress(event.doc);
     const tool = e.button === 1 ? this.handTool : this.currentTool();
     if (e.button !== 0 && e.button !== 1) return;
     this.activeGestureTool = tool;

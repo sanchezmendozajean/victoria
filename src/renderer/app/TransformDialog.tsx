@@ -60,6 +60,8 @@ function TransformForm({ kind, origin, ids: currentIds }: FormProps) {
   const [axis, setAxis] = useState<'h' | 'v' | 'angle'>('h');
   const [dx, setDx] = useState(0);
   const [dy, setDy] = useState(0);
+  // The direction is kept apart from dx/dy: with a distance of 0 it would be lost, and the angle field would do nothing.
+  const [dir, setDir] = useState(0);
   const [preview, setPreview] = useState(true);
   const [duplicate, setDuplicate] = useState(false);
   const [copies, setCopies] = useState(1);
@@ -148,10 +150,16 @@ function TransformForm({ kind, origin, ids: currentIds }: FormProps) {
   };
 
   const distance = Math.hypot(dx, dy);
-  const moveAngle = distance === 0 ? 0 : (Math.atan2(-dy, dx) * 180) / Math.PI;
+  const moveAngle = distance === 0 ? dir : (Math.atan2(-dy, dx) * 180) / Math.PI;
   const sizeText = formatLength(1, units);
   // Keeps the distance and turns the vector to the given angle (counter-clockwise, as in Illustrator).
+  const setVector = (x: number, y: number) => {
+    setDx(x);
+    setDy(y);
+    if (x !== 0 || y !== 0) setDir((Math.atan2(-y, x) * 180) / Math.PI);
+  };
   const setMoveAngle = (v: number) => {
+    setDir(v);
     const a = (v * Math.PI) / 180;
     setDx(distance * Math.cos(a));
     setDy(-distance * Math.sin(a));
@@ -248,11 +256,11 @@ function TransformForm({ kind, origin, ids: currentIds }: FormProps) {
               <legend>{t('transform.position')}</legend>
               <div className="vc-form__row">
                 <label>{t('transform.horizontal')}</label>
-                <NumberInput value={dx} onCommit={setDx} suffix={units} lengthUnit={units} step={1} decimals={3} width={110} testId="move-h" tooltip={t('transform.horizontal')} />
+                <NumberInput value={dx} onCommit={(v) => setVector(v, dy)} suffix={units} lengthUnit={units} step={1} decimals={3} width={110} testId="move-h" tooltip={t('transform.horizontal')} />
               </div>
               <div className="vc-form__row">
                 <label>{t('transform.vertical')}</label>
-                <NumberInput value={dy} onCommit={setDy} suffix={units} lengthUnit={units} step={1} decimals={3} width={110} testId="move-v" tooltip={t('transform.vertical')} />
+                <NumberInput value={dy} onCommit={(v) => setVector(dx, v)} suffix={units} lengthUnit={units} step={1} decimals={3} width={110} testId="move-v" tooltip={t('transform.vertical')} />
               </div>
               <hr className="vc-transform__rule" />
               <div className="vc-form__row">

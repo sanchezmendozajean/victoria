@@ -30,3 +30,23 @@ test('Mover with Duplicar previews every copy count, even or odd', async () => {
   }
   await ctx.app.close();
 });
+
+test('Mover: the angle set first is kept when the distance is typed afterwards', async () => {
+  const ctx = await launchApp();
+  const { page } = ctx;
+  await ctx.app.evaluate(({ dialog }, f) => {
+    dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [f] });
+  }, path.join(__dirname, '../../samples/demo.vict'));
+  await page.keyboard.press('Control+o');
+  await page.waitForTimeout(800);
+  await page.keyboard.press('Control+a');
+  await page.keyboard.press('Enter');
+  await page.getByTestId('move-angle').fill('90');
+  await page.getByTestId('move-angle').press('Tab');
+  await expect(page.getByTestId('move-angle')).toHaveValue(/^90/);
+  await page.getByTestId('move-distance').fill('20');
+  await page.getByTestId('move-distance').press('Tab');
+  await expect(page.getByTestId('move-h')).toHaveValue(/^0/);
+  await expect(page.getByTestId('move-v')).toHaveValue(/^-20/);
+  await ctx.app.close();
+});

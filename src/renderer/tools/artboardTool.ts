@@ -88,7 +88,8 @@ function handleUnder(host: ToolHost, board: Artboard, screen: Vec2): HandleId | 
   return null;
 }
 
-function boardAt(space: Space, p: Vec2): Artboard | null {
+/** Topmost artboard under a point (later boards are drawn over earlier ones). */
+export function boardAt(space: Space, p: Vec2): Artboard | null {
   for (let i = space.artboards.length - 1; i >= 0; i--) {
     const a = space.artboards[i] as Artboard;
     if (p.x >= a.x && p.x <= a.x + a.w && p.y >= a.y && p.y <= a.y + a.h) return a;
