@@ -34,7 +34,6 @@ import { formatLength } from '../canvas/units';
 import {
   angleBetween,
   constrainTo45,
-  cursorForHandle,
   handleAt,
   handlePoints,
   rotateCornerAt,
@@ -199,13 +198,17 @@ export function createSelectionTool(id: ToolId = 'tool-select'): Tool {
     // Everything is computed in the box's own (turned) space, then turned back.
     let start = toBoxSpace(s.box, s.start);
     let current = toBoxSpace(s.box, event.doc);
-    // Smart guides react to the edge being dragged. Only for an upright box: a turned one has no edge along the guides' axes.
-    if (Math.abs(Math.atan2(Math.sin(s.box.theta), Math.cos(s.box.theta))) < 1e-9) {
+    // Smart guides react to the edge being dragged. A box turned by a multiple of 90° still has edges along the guides' axes
+    // (the box axes just swap on odd turns); any other angle has none.
+    const turns = s.box.theta / (Math.PI / 2);
+    if (Math.abs(turns - Math.round(turns)) < 1e-9) {
       const grab = handlePoints(s.box.rect)[s.handle];
-      const raw = { x: grab.x + current.x - start.x, y: grab.y + current.y - start.y };
-      const axes = { x: s.handle.includes('e') || s.handle.includes('w'), y: s.handle.includes('n') || s.handle.includes('s') };
+      const swapped = Math.abs(Math.round(turns)) % 2 === 1;
+      const rawDoc = fromBoxSpace(s.box, { x: grab.x + current.x - start.x, y: grab.y + current.y - start.y });
+      const boxAxes = { x: s.handle.includes('e') || s.handle.includes('w'), y: s.handle.includes('n') || s.handle.includes('s') };
+      const axes = swapped ? { x: boxAxes.y, y: boxAxes.x } : boxAxes;
       // The handle follows the pointer by the distance it travelled, so the edge lands exactly on what it snapped to.
-      current = snapDraggedEdges(host, raw, axes, excluded(host, s.ids));
+      current = toBoxSpace(s.box, snapDraggedEdges(host, rawDoc, axes, excluded(host, s.ids)));
       start = grab;
     } else {
       host.setSnapLines(null);
@@ -311,7 +314,7 @@ export function createSelectionTool(id: ToolId = 'tool-select'): Tool {
 
   return {
     id,
-    cursor: (altKey) => (asDirect() ? (forwarded ?? direct).cursor(altKey) : state.kind === 'move' ? 'move' : state.kind === 'rotate' ? ROTATE_CURSOR : state.kind === 'scale' ? cursorForHandle(state.handle) : hoverCursor),
+    cursor: (altKey) => (asDirect() ? (forwarded ?? direct).cursor(altKey) : state.kind === 'move' ? 'move' : state.kind === 'rotate' ? ROTATE_CURSOR : state.kind === 'scale' ? cursorForTurnedHandle(state.handle, state.box.theta) : hoverCursor),
 
     onPointerDown(event, host) {
       const { session, space } = host;

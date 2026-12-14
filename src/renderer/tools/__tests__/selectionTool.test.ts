@@ -586,6 +586,20 @@ describe('Selection tool · snapping', () => {
     expect(t.host.setSnapLines).toHaveBeenLastCalledWith(null); // cleared on release
   });
 
+  it('smart guides also work on an object turned by 90°, where the box axes swap', async () => {
+    const { multiply, rotation, translation, selectOnly, createRect } = await import('../../../core');
+    const t = createTestHost({ options: { smartGuides: true } });
+    const tool = createSelectionTool();
+    const r = createRect(t.ids, 100, 50);
+    r.transform = multiply(translation(100, 0), rotation(Math.PI / 2)); // covers x 50…100, y 0…100
+    t.add(r);
+    t.rect(1000, 0, 100, 100);
+    t.session.select(selectOnly(t.spaceId(), [r.id]));
+    drag(tool, t, { x: 100, y: 50 }, { x: 997, y: 50 }); // the right edge reaches 997 → snaps to 1000
+    expect(rounded(bounds(t, r.id))).toMatchObject({ minX: 50, maxX: 1000 });
+    expect(t.host.setSnapLines).toHaveBeenCalledWith(expect.arrayContaining([expect.objectContaining({ axis: 'x', value: 1000 })]));
+  });
+
   it('resizing snaps only the axes the handle moves along', () => {
     const { t, tool } = setup({ options: { smartGuides: true } });
     const a = t.rect(0, 0);
