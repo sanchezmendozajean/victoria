@@ -998,7 +998,12 @@ export class CanvasController implements ToolHost, CanvasApi {
       this.altHeld = true;
       this.updateCursor();
     }
-    if (e.key === 'Enter') this.currentTool().onKey?.('Enter', this);
+    if (e.key === 'Enter') {
+      this.currentTool().onKey?.('Enter', this);
+      // A dialog the tool just opened takes focus; without this its default action (the keypress) would land on the
+      // new focused field and submit the dialog at once. Buttons keep their own Enter.
+      if (!(e.target instanceof HTMLElement && e.target.closest('button, a, summary'))) e.preventDefault();
+    }
     if (e.key === 'Escape') {
       this.currentTool().onKey?.('Escape', this);
       if (this.guideDrag) this.cancelGestures();

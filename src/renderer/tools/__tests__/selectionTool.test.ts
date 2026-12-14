@@ -718,3 +718,13 @@ describe('the bounding box turns with the object (Illustrator)', () => {
     expect(draw).toHaveBeenCalled(); // the turned outline is drawn as a path
   });
 });
+
+describe('Selection tool · Enter', () => {
+  it('Enter on a selection opens the Mover dialog', () => {
+    const { t, tool } = setup();
+    t.rect(0, 0);
+    click(tool, t, 50, 50);
+    tool.onKey?.('Enter', t.host);
+    expect(t.host.openTransformDialog).toHaveBeenCalledWith('move', null);
+  });
+});
