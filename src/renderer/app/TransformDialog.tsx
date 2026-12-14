@@ -2,7 +2,6 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   getActiveSpace,
   isIdentity,
-  multiply,
   reflectAbout,
   rectCenter,
   rotateAbout,
@@ -12,7 +11,7 @@ import {
   type Matrix,
   type Vec2,
 } from '../../core';
-import { formatLength, ptToUnit, unitToPt } from '../canvas/units';
+import { formatLength, unitToPt } from '../canvas/units';
 import { NumberInput } from '../components/NumberInput';
 import { useDocuments } from '../documents';
 import { t } from '../i18n';
@@ -81,9 +80,6 @@ function TransformForm({ kind, origin, ids }: FormProps) {
         return reflectAbout(axis === 'h' ? 0 : axis === 'v' ? Math.PI / 2 : toRadians(-angle), center);
       case 'move':
         return translation(unitToPt(dx, units), unitToPt(dy, units));
-      case 'transform':
-        // Scale, then rotate (both about the centre), then move.
-        return multiply(translation(unitToPt(dx, units), unitToPt(dy, units)), multiply(rotateAbout(toRadians(-angle), center), scaleAbout(percent / 100, percent / 100, center)));
     }
   }, [kind, angle, uniform, percent, percentH, percentV, axis, dx, dy, center, units]);
 
@@ -152,6 +148,12 @@ function TransformForm({ kind, origin, ids }: FormProps) {
   const distance = Math.hypot(dx, dy);
   const moveAngle = distance === 0 ? 0 : (Math.atan2(-dy, dx) * 180) / Math.PI;
   const sizeText = formatLength(1, units);
+  // Keeps the distance and turns the vector to the given angle (counter-clockwise, as in Illustrator).
+  const setMoveAngle = (v: number) => {
+    const a = (v * Math.PI) / 180;
+    setDx(distance * Math.cos(a));
+    setDy(-distance * Math.sin(a));
+  };
 
   return (
     <div className="vc-dialog__backdrop vc-dialog__backdrop--clear" data-testid="transform-dialog">
@@ -184,27 +186,6 @@ function TransformForm({ kind, origin, ids }: FormProps) {
         }}
       >
         <DialogTitle icon="transform" onClose={cancel}>{t(`transform.${kind}`)}</DialogTitle>
-
-        {kind === 'transform' && (
-          <>
-            <div className="vc-form__row">
-              <label>{t('transform.horizontal')}</label>
-              <NumberInput value={dx} onCommit={setDx} suffix={units} lengthUnit={units} step={1} decimals={3} width={110} testId="transform-h" tooltip={t('transform.horizontal')} />
-            </div>
-            <div className="vc-form__row">
-              <label>{t('transform.vertical')}</label>
-              <NumberInput value={dy} onCommit={setDy} suffix={units} lengthUnit={units} step={1} decimals={3} width={110} testId="transform-v" tooltip={t('transform.vertical')} />
-            </div>
-            <div className="vc-form__row">
-              <label>{t('transform.angle')}</label>
-              <NumberInput value={angle} onCommit={setAngle} suffix="°" step={1} decimals={3} width={110} testId="transform-angle" tooltip={t('transform.angle')} />
-            </div>
-            <div className="vc-form__row">
-              <label>{t('transform.scale')}</label>
-              <NumberInput value={percent} onCommit={setPercent} suffix="%" step={1} min={0.01} decimals={3} width={110} testId="transform-scale" tooltip={t('transform.scale')} />
-            </div>
-          </>
-        )}
 
         {kind === 'rotate' && (
           <div className="vc-form__row">
@@ -261,49 +242,50 @@ function TransformForm({ kind, origin, ids }: FormProps) {
 
         {kind === 'move' && (
           <>
-            <div className="vc-form__row">
-              <label>{t('transform.horizontal')}</label>
-              <NumberInput value={ptToUnit(unitToPt(dx, units), units)} onCommit={setDx} suffix={units} lengthUnit={units} step={1} decimals={3} width={110} testId="move-h" tooltip={t('transform.horizontal')} />
-            </div>
-            <div className="vc-form__row">
-              <label>{t('transform.vertical')}</label>
-              <NumberInput value={dy} onCommit={setDy} suffix={units} lengthUnit={units} step={1} decimals={3} width={110} testId="move-v" tooltip={t('transform.vertical')} />
-            </div>
-            <div className="vc-form__row">
-              <label>{t('transform.distance')}</label>
-              <NumberInput
-                value={distance}
-                onCommit={(v) => {
-                  const a = (moveAngle * Math.PI) / 180;
-                  setDx(v * Math.cos(a));
-                  setDy(-v * Math.sin(a));
-                }}
-                suffix={units}
-                lengthUnit={units}
-                min={0}
-                decimals={3}
-                width={110}
-                testId="move-distance"
-                tooltip={t('transform.distance')}
-              />
-            </div>
-            <div className="vc-form__row">
-              <label>{t('transform.angle')}</label>
-              <NumberInput
-                value={moveAngle}
-                onCommit={(v) => {
-                  const a = (v * Math.PI) / 180;
-                  setDx(distance * Math.cos(a));
-                  setDy(-distance * Math.sin(a));
-                }}
-                suffix="°"
-                decimals={3}
-                width={110}
-                testId="move-angle"
-                tooltip={t('transform.angle')}
-              />
-            </div>
-            <span className="vc-form__hint">{t('transform.unitHint', { unit: sizeText })}</span>
+            <fieldset className="vc-transform__group">
+              <legend>{t('transform.position')}</legend>
+              <div className="vc-form__row">
+                <label>{t('transform.horizontal')}</label>
+                <NumberInput value={dx} onCommit={setDx} suffix={units} lengthUnit={units} step={1} decimals={3} width={110} testId="move-h" tooltip={t('transform.horizontal')} />
+              </div>
+              <div className="vc-form__row">
+                <label>{t('transform.vertical')}</label>
+                <NumberInput value={dy} onCommit={setDy} suffix={units} lengthUnit={units} step={1} decimals={3} width={110} testId="move-v" tooltip={t('transform.vertical')} />
+              </div>
+              <hr className="vc-transform__rule" />
+              <div className="vc-form__row">
+                <label>{t('transform.distance')}</label>
+                <NumberInput
+                  value={distance}
+                  onCommit={(v) => {
+                    const a = (moveAngle * Math.PI) / 180;
+                    setDx(v * Math.cos(a));
+                    setDy(-v * Math.sin(a));
+                  }}
+                  suffix={units}
+                  lengthUnit={units}
+                  min={0}
+                  decimals={3}
+                  width={110}
+                  testId="move-distance"
+                  tooltip={t('transform.distance')}
+                />
+              </div>
+              <div className="vc-form__row">
+                <label>{t('transform.angle')}</label>
+                <span className="vc-transform__angle">
+                  <AngleDial value={moveAngle} onChange={setMoveAngle} />
+                  <NumberInput value={moveAngle} onCommit={setMoveAngle} suffix="°" decimals={3} width={80} testId="move-angle" tooltip={t('transform.angle')} />
+                </span>
+              </div>
+              <span className="vc-form__hint">{t('transform.unitHint', { unit: sizeText })}</span>
+            </fieldset>
+            <fieldset className="vc-transform__group">
+              <legend>{t('transform.options')}</legend>
+              {/* Documents have no pattern fills yet: both options are shown as in Illustrator, locked. */}
+              <CheckRow checked label={t('transform.objects')} disabled />
+              <CheckRow checked={false} label={t('transform.patterns')} disabled />
+            </fieldset>
           </>
         )}
 
@@ -335,5 +317,38 @@ function TransformForm({ kind, origin, ids }: FormProps) {
         </div>
       </form>
     </div>
+  );
+}
+
+/** Circular angle picker: drag the handle round the circle (0° to the right, counter-clockwise positive). */
+function AngleDial({ value, onChange }: { value: number; onChange(degrees: number): void }) {
+  const R = 15;
+  const rad = (value * Math.PI) / 180;
+  const pick = (event: React.PointerEvent<SVGSVGElement>) => {
+    const box = event.currentTarget.getBoundingClientRect();
+    const deg = (Math.atan2(box.top + box.height / 2 - event.clientY, event.clientX - (box.left + box.width / 2)) * 180) / Math.PI;
+    onChange(Math.round(deg * 100) / 100);
+  };
+  return (
+    <svg
+      className="vc-transform__dial"
+      width={36}
+      height={36}
+      viewBox="-18 -18 36 36"
+      role="slider"
+      aria-label={t('transform.angle')}
+      aria-valuenow={Math.round(value)}
+      data-testid="move-dial"
+      onPointerDown={(event) => {
+        event.currentTarget.setPointerCapture(event.pointerId);
+        pick(event);
+      }}
+      onPointerMove={(event) => {
+        if (event.currentTarget.hasPointerCapture(event.pointerId)) pick(event);
+      }}
+    >
+      <circle r={R} fill="none" stroke="currentColor" strokeWidth={2} />
+      <line x1={0} y1={0} x2={R * Math.cos(rad)} y2={-R * Math.sin(rad)} stroke="currentColor" strokeWidth={1.5} />
+    </svg>
   );
 }

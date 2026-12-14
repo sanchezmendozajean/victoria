@@ -26,8 +26,7 @@ export interface ToolKeyEvent {
   metaKey: boolean;
 }
 
-/** 'transform' is the combined Move + Rotate + Scale dialog opened with Enter. */
-export type TransformKind = 'rotate' | 'scale' | 'reflect' | 'move' | 'transform';
+export type TransformKind = 'rotate' | 'scale' | 'reflect' | 'move';
 
 export interface DialogSpec {
   title: string;

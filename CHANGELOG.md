@@ -1,5 +1,8 @@
 # Changelog
 
+## Sin publicar
+- **Mover…**: con una selección, Enter abre el diálogo Mover como en Illustrator (Horizontal, Vertical, Distancia y Ángulo con dial; Previsualizar, Copiar, Cancelar y Aceptar). Antes abría un diálogo combinado de transformación.
+
 ## 1.1.1 — Impresora recordada, progreso de actualización
 - **Imprimir**: el diálogo recuerda la última impresora (o «Guardar como PDF») elegida, en cualquier documento y entre sesiones.
 - **Barra de estado**: mientras se descarga una actualización se muestra una barra de progreso con el porcentaje.
