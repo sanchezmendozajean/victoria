@@ -433,6 +433,7 @@
   "transform.reflect": "Reflejar",
   "transform.move": "Mover",
   "transform.position": "Posición",
+  "transform.rotation": "Rotación",
   "transform.options": "Opciones",
   "transform.objects": "Transformar objetos",
   "transform.patterns": "Transformar patrones",

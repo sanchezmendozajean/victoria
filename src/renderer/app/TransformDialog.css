@@ -107,6 +107,9 @@
   color: var(--text-muted);
   font-size: var(--fs-label);
 }
+.vc-transform .vc-dialog__header + .vc-transform__group {
+  margin-top: 14px;
+}
 .vc-transform__rule {
   margin: 0 0 8px;
   border: 0;

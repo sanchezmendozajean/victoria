@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   getActiveSpace,
   isIdentity,
+  multiply,
   reflectAbout,
   rectCenter,
   rotateAbout,
@@ -62,6 +63,8 @@ function TransformForm({ kind, origin, ids: currentIds }: FormProps) {
   const [dy, setDy] = useState(0);
   // The direction is kept apart from dx/dy: with a distance of 0 it would be lost, and the angle field would do nothing.
   const [dir, setDir] = useState(0);
+  // Rotación: turns the objects about their centre before they are moved.
+  const [rotation, setRotation] = useState(0);
   const [preview, setPreview] = useState(true);
   const [duplicate, setDuplicate] = useState(false);
   const [copies, setCopies] = useState(1);
@@ -83,9 +86,9 @@ function TransformForm({ kind, origin, ids: currentIds }: FormProps) {
       case 'reflect':
         return reflectAbout(axis === 'h' ? 0 : axis === 'v' ? Math.PI / 2 : toRadians(-angle), center);
       case 'move':
-        return translation(unitToPt(dx, units), unitToPt(dy, units));
+        return multiply(translation(unitToPt(dx, units), unitToPt(dy, units)), rotateAbout(toRadians(-rotation), center));
     }
-  }, [kind, angle, uniform, percent, percentH, percentV, axis, dx, dy, center, units]);
+  }, [kind, angle, uniform, percent, percentH, percentV, axis, dx, dy, rotation, center, units]);
 
   // Number of provisional history steps the preview has on the document (one per copy when duplicating).
   const applied = useRef(0);
@@ -291,6 +294,16 @@ function TransformForm({ kind, origin, ids: currentIds }: FormProps) {
               <span className="vc-form__hint">{t('transform.unitHint', { unit: sizeText })}</span>
             </fieldset>
             <fieldset className="vc-transform__group">
+              <legend>{t('transform.rotation')}</legend>
+              <div className="vc-form__row">
+                <label>{t('transform.angle')}</label>
+                <span className="vc-transform__angle">
+                  <AngleDial value={rotation} onChange={setRotation} testId="rotate-dial" />
+                  <NumberInput value={rotation} onCommit={setRotation} suffix="°" step={1} decimals={3} width={80} testId="move-rotation" tooltip={t('transform.rotation')} />
+                </span>
+              </div>
+            </fieldset>
+            <fieldset className="vc-transform__group">
               <legend>{t('transform.options')}</legend>
               {/* Documents have no pattern fills yet: both options are shown as in Illustrator, locked. */}
               <CheckRow checked label={t('transform.objects')} disabled />
@@ -331,7 +344,7 @@ function TransformForm({ kind, origin, ids: currentIds }: FormProps) {
 }
 
 /** Circular angle picker: drag the handle round the circle (0° to the right, counter-clockwise positive). */
-function AngleDial({ value, onChange }: { value: number; onChange(degrees: number): void }) {
+function AngleDial({ value, onChange, testId = 'move-dial' }: { value: number; onChange(degrees: number): void; testId?: string }) {
   const R = 15;
   const rad = (value * Math.PI) / 180;
   const pick = (event: React.PointerEvent<SVGSVGElement>) => {
@@ -348,7 +361,7 @@ function AngleDial({ value, onChange }: { value: number; onChange(degrees: numbe
       role="slider"
       aria-label={t('transform.angle')}
       aria-valuenow={Math.round(value)}
-      data-testid="move-dial"
+      data-testid={testId}
       onPointerDown={(event) => {
         event.currentTarget.setPointerCapture(event.pointerId);
         pick(event);

@@ -50,3 +50,24 @@ test('Mover: the angle set first is kept when the distance is typed afterwards',
   await expect(page.getByTestId('move-v')).toHaveValue(/^-20/);
   await ctx.app.close();
 });
+
+test('Mover: Rotación turns the selection about its centre', async () => {
+  const ctx = await launchApp();
+  const { page } = ctx;
+  await ctx.app.evaluate(({ dialog }, f) => {
+    dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [f] });
+  }, path.join(__dirname, '../../samples/demo.vict'));
+  await page.keyboard.press('Control+o');
+  await page.waitForTimeout(800);
+  await page.keyboard.press('Control+a');
+  const read = async (id: string) => Number.parseFloat((await page.getByTestId(id).inputValue()).replace(',', '.'));
+  const [w, h] = [await read('field-w'), await read('field-h')];
+  await page.keyboard.press('Enter');
+  await page.getByTestId('move-rotation').fill('90');
+  await page.getByTestId('move-rotation').press('Tab');
+  await page.getByTestId('transform-ok').click();
+  await expect(page.getByTestId('transform-dialog')).toHaveCount(0);
+  expect(await read('field-w')).toBeCloseTo(h, 1);
+  expect(await read('field-h')).toBeCloseTo(w, 1);
+  await ctx.app.close();
+});
