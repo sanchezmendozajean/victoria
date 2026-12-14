@@ -43,7 +43,9 @@ interface FormProps {
   ids: string[];
 }
 
-function TransformForm({ kind, origin, ids }: FormProps) {
+function TransformForm({ kind, origin, ids: currentIds }: FormProps) {
+  // The previews move the selection onto their copies: the targets are the objects selected when the dialog opened.
+  const [ids] = useState(currentIds);
   const documents = useDocuments();
   const close = useUi((s) => s.closeTransformDialog);
   const setLast = useUi((s) => s.setLastTransform);

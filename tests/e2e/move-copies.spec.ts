@@ -1,0 +1,32 @@
+import { expect, test } from '@playwright/test';
+import path from 'node:path';
+import { launchApp } from './launch';
+
+test('Mover with Duplicar previews every copy count, even or odd', async () => {
+  const ctx = await launchApp();
+  const { page } = ctx;
+  await ctx.app.evaluate(({ dialog }, f) => {
+    dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [f] });
+  }, path.join(__dirname, '../../samples/demo.vict'));
+  await page.keyboard.press('Control+o');
+  await page.waitForTimeout(800);
+  await page.keyboard.press('Control+a');
+  const read = async () => Number.parseFloat((await page.getByTestId('field-x').inputValue()).replace(',', '.'));
+  const x0 = await read();
+  await page.keyboard.press('Enter');
+  await page.getByTestId('move-h').fill('20');
+  await page.getByTestId('move-h').press('Tab');
+  await page.getByTestId('transform-duplicate').check();
+  let step = 0;
+  for (const n of [1, 2, 3, 4]) {
+    await page.getByTestId('transform-copies').fill(String(n));
+    await page.getByTestId('transform-copies').press('Tab');
+    await page.waitForTimeout(200);
+    // The last copy is selected: it sits n steps from the original.
+    const x = await read();
+    if (n === 1) step = x - x0;
+    expect(step, 'preview moved').toBeGreaterThan(0.1);
+    expect(x - x0, `copies=${n}`).toBeCloseTo(n * step, 2);
+  }
+  await ctx.app.close();
+});
