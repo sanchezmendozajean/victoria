@@ -1,7 +1,10 @@
 # Changelog
 
-## Sin publicar
-- **Mover…**: con una selección, Enter abre el diálogo Mover como en Illustrator (Horizontal, Vertical, Distancia y Ángulo con dial; Previsualizar, Copiar, Cancelar y Aceptar). Antes abría un diálogo combinado de transformación.
+## 1.2.0 — Mover…, mesa activa al hacer clic
+- **Mover…**: con una selección, Enter abre el diálogo Mover como en Illustrator (Posición con Horizontal, Vertical, Distancia y Ángulo con dial; Rotación; Opciones; Previsualizar, Duplicar con copias, Copiar, Cancelar y Aceptar). Antes abría un diálogo combinado de transformación.
+- **Mover…**: corregidas las copias con un número par, el ángulo con distancia 0 y el cierre inmediato del diálogo al abrirlo con Enter.
+- **Mesas**: un clic sobre una mesa la activa con cualquier herramienta, no solo con la herramienta Mesas de trabajo.
+- **Selección**: el cursor de los tiradores sigue el giro del cuadro al redimensionar, y las guías inteligentes funcionan en objetos girados 90°, 180° o 270°.
 
 ## 1.1.1 — Impresora recordada, progreso de actualización
 - **Imprimir**: el diálogo recuerda la última impresora (o «Guardar como PDF») elegida, en cualquier documento y entre sesiones.
