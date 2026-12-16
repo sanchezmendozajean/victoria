@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.2.1 — Esquinas redondeadas al redimensionar
+- **Rectángulos**: al redimensionar, la escala pasa al ancho y alto y las esquinas redondeadas siguen siendo circulares (antes se estiraban en elipses y deformaban los tiradores).
+- **Polígonos y estrellas**: una escala uniforme pasa al radio; un estiramiento no uniforme los convierte en trazado con esquinas circulares editables. Los trazados con esquinas redondeadas también conservan su forma al escalar.
+- **Restablecer cuadro delimitador** funciona con rectángulos: con giros de 90° siguen siendo rectángulos editables; con otros ángulos pasan a trazado.
+
 ## 1.2.0 — Mover…, mesa activa al hacer clic
 - **Mover…**: con una selección, Enter abre el diálogo Mover como en Illustrator (Posición con Horizontal, Vertical, Distancia y Ángulo con dial; Rotación; Opciones; Previsualizar, Duplicar con copias, Copiar, Cancelar y Aceptar). Antes abría un diálogo combinado de transformación.
 - **Mover…**: corregidas las copias con un número par, el ángulo con distancia 0 y el cierre inmediato del diálogo al abrirlo con Enter.
