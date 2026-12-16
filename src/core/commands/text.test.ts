@@ -10,6 +10,12 @@ import {
   quadMapper,
   replaceNodes,
   createText,
+  createRect,
+  resetBoundingBox,
+  rotateAbout,
+  createPolygon,
+  createStar,
+  type ShapeNode,
   cornerAnchor,
   DocumentSession,
   getActiveSpace,
@@ -238,5 +244,75 @@ describe('Create Outlines', () => {
   it('ignores objects that are not text', () => {
     const { ids, session, space } = setup();
     expect(session.run(createOutlines(space().id, ['nope'], ids))).toBe(false);
+  });
+});
+
+describe('scaling a rectangle keeps its corners round', () => {
+  it('bakes the scale into w/h, keeps the radii and leaves the matrix scale-free', () => {
+    const { session, space } = setup();
+    const rect = createRect(session.ids, 100, 50);
+    if (rect.shape !== 'rect') throw new Error('expected a rect');
+    rect.params.radii = [8, 8, 8, 8];
+    session.run(addNode(space().id, space().layers[0]!.id, rect));
+    const get = () => space().layers[0]!.children[1] as typeof rect;
+    session.run(transformNodes(space().id, [rect.id], scaling(2, 3)));
+    expect(get().params.w).toBeCloseTo(200, 6);
+    expect(get().params.h).toBeCloseTo(150, 6);
+    expect(get().params.radii).toEqual([8, 8, 8, 8]);
+    expect(get().transform.slice(0, 4)).toEqual([1, 0, 0, 1]);
+  });
+});
+
+describe('scaling polygons, stars and rounded paths', () => {
+  const put = (make: (ids: ReturnType<typeof sequentialIds>) => ShapeNode) => {
+    const t = setup();
+    const node = make(t.ids);
+    t.session.run(addNode(t.space().id, t.space().layers[0]!.id, node));
+    return { ...t, node, at: () => t.space().layers[0]!.children[1] as any };
+  };
+
+  it('a uniform scale goes into the polygon radius and keeps the corner radius', () => {
+    const { session, space, node, at } = put((ids) => createPolygon(ids, 50, 5, 4));
+    session.run(transformNodes(space().id, [node.id], scaling(2, 2)));
+    expect(at().params.radius).toBeCloseTo(100, 6);
+    expect(at().params.cornerRadius).toBe(4);
+    expect(at().transform.slice(0, 4)).toEqual([1, 0, 0, 1]);
+  });
+
+  it('a stretch turns the star into a path with circular live corners', () => {
+    const { session, space, node, at } = put((ids) => createStar(ids, 50, 25, 5, 3));
+    session.run(transformNodes(space().id, [node.id], scaling(2, 1)));
+    expect(at().type).toBe('path');
+    expect(at().transform.slice(0, 4)).toEqual([1, 0, 0, 1]);
+    expect(at().anchors.every((a: any) => a.cornerRadius === 3)).toBe(true);
+    expect(Math.max(...at().anchors.map((a: any) => a.p.x))).toBeGreaterThan(60);
+    session.run(transformNodes(space().id, [node.id], scaling(1, 2)));
+    expect(at().transform.slice(0, 4)).toEqual([1, 0, 0, 1]);
+    expect(at().anchors.every((a: any) => a.cornerRadius === 3)).toBe(true);
+  });
+});
+
+describe('Restablecer cuadro delimitador on a live rectangle', () => {
+  it('a 90° rectangle with a stretch stays live, upright, with circular corners', () => {
+    const t = setup();
+    const rect = createRect(t.ids, 100, 50);
+    if (rect.shape !== 'rect') throw new Error('expected a rect');
+    rect.params.radii = [8, 0, 0, 0];
+    rect.transform = [0, 2, -1, 0, 300, 200]; // 90° turn, x scaled 2, y scaled 1 (columns: (0,2), (-1,0))
+    t.session.run(addNode(t.space().id, t.space().layers[0]!.id, rect));
+    t.session.run(resetBoundingBox(t.space().id, [rect.id]));
+    const got = t.space().layers[0]!.children[1] as any;
+    expect(got.shape).toBe('rect');
+    expect(got.transform.slice(0, 4).map((v: number) => Math.abs(v) < 1e-9 ? 0 : v)).toEqual([Math.sqrt(2), 0, 0, Math.sqrt(2)]);
+    expect(got.params.w * got.params.h).toBeCloseTo(100 * 50 * 2 / 2, 6);
+    expect(got.params.radii.filter((r: number) => r === 8)).toHaveLength(1);
+  });
+  it('a rectangle at another angle becomes a path', () => {
+    const t = setup();
+    const rect = createRect(t.ids, 100, 50);
+    rect.transform = rotateAbout(0.5, { x: 0, y: 0 });
+    t.session.run(addNode(t.space().id, t.space().layers[0]!.id, rect));
+    t.session.run(resetBoundingBox(t.space().id, [rect.id]));
+    expect((t.space().layers[0]!.children[1] as any).type).toBe('path');
   });
 });

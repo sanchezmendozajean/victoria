@@ -72,9 +72,88 @@ export const transformNodes = (spaceId: string, ids: readonly string[], matrix: 
     for (const found of located) {
       found.node.transform = multiply(inParentSpace(matrix, parents.get(found.node.id)), found.node.transform);
       if (found.node.type === 'text' && (found.node.kind === 'point' || found.node.kind === 'area')) bakeTextScale(found.node as Draft<TextNode>);
+      else if (found.node.type === 'shape' && found.node.shape === 'rect') bakeRectScale(found.node as Draft<ShapeNode & { shape: 'rect' }>);
+      else if (found.node.type === 'shape' && (found.node.shape === 'polygon' || found.node.shape === 'star')) bakeRegularShapeScale(found.node as Draft<ShapeNode>);
+      else if (found.node.type === 'path' && found.node.anchors.some((a) => (a.cornerRadius ?? 0) > 0)) bakePathScale(found.node as Draft<PathNode>);
     }
   },
 });
+
+/** Splits a matrix into axis scales when it is only rotation/reflection plus scale (no skew); null otherwise or when nothing to bake. */
+function scaleOfMatrix(m: Matrix): { sx: number; sy: number } | null {
+  const sx = Math.hypot(m[0], m[1]);
+  const sy = Math.hypot(m[2], m[3]);
+  if (sx < 1e-9 || sy < 1e-9 || (Math.abs(sx - 1) < 1e-9 && Math.abs(sy - 1) < 1e-9)) return null;
+  if (Math.abs(m[0] * m[2] + m[1] * m[3]) > 1e-9 * sx * sy) return null;
+  return { sx, sy };
+}
+
+const withoutScale = (m: Matrix, sx: number, sy: number): Matrix => [m[0] / sx, m[1] / sx, m[2] / sy, m[3] / sy, m[4], m[5]];
+
+/**
+ * Polygons and stars are defined by radii only, so they can take a uniform scale into their parameters (the corner
+ * radius keeps its value). A non-uniform stretch cannot be expressed: the shape becomes a path whose sharp vertices
+ * are stretched and whose corners keep a circular live radius.
+ */
+function bakeRegularShapeScale(node: Draft<ShapeNode>): void {
+  const s = scaleOfMatrix(node.transform);
+  if (!s) return;
+  const { sx, sy } = s;
+  if (Math.abs(sx - sy) <= 1e-9 * Math.max(sx, sy)) {
+    node.transform = withoutScale(node.transform, sx, sy);
+    if (node.shape === 'polygon') node.params.radius *= sx;
+    else if (node.shape === 'star') {
+      node.params.r1 *= sx;
+      node.params.r2 *= sx;
+    }
+    return;
+  }
+  const radius = (node.params as { cornerRadius: number }).cornerRadius;
+  const sharp = { ...node, params: { ...node.params, cornerRadius: 0 } } as ShapeNode;
+  const [contour] = shapeSubPaths(sharp);
+  if (!contour) return;
+  const anchors = contour.anchors.map((a): Anchor => ({ ...a, p: { x: a.p.x * sx, y: a.p.y * sy }, ...(radius > 0 ? { cornerRadius: radius } : {}) }));
+  const target = node as unknown as Record<string, unknown>;
+  delete target.shape;
+  delete target.params;
+  target.type = 'path';
+  target.closed = contour.closed;
+  target.anchors = anchors;
+  node.transform = withoutScale(node.transform, sx, sy);
+}
+
+/** A path with live corner radii takes the scale into its anchors, so the radii stay circular. */
+function bakePathScale(node: Draft<PathNode>): void {
+  const s = scaleOfMatrix(node.transform);
+  if (!s) return;
+  const { sx, sy } = s;
+  const scale = (p: { x: number; y: number } | null | undefined) => {
+    if (p) {
+      p.x *= sx;
+      p.y *= sy;
+    }
+  };
+  for (const a of node.anchors) {
+    scale(a.p);
+    scale(a.in);
+    scale(a.out);
+  }
+  node.transform = withoutScale(node.transform, sx, sy);
+}
+
+/**
+ * A rectangle takes its scale into `w`/`h` and keeps the transform free of it, so a non-uniform resize does not
+ * stretch its rounded corners into ellipses (the radii keep their value, as Illustrator does by default).
+ * Skewed matrices are left alone: they cannot be expressed as a size.
+ */
+function bakeRectScale(node: Draft<ShapeNode & { shape: 'rect' }>): void {
+  const s = scaleOfMatrix(node.transform);
+  if (!s) return;
+  const { sx, sy } = s;
+  node.transform = withoutScale(node.transform, sx, sy);
+  node.params.w *= sx;
+  node.params.h *= sy;
+}
 
 /**
  * Point and area text keep their transform free of scale. Point text puts it into the font size and the
@@ -335,7 +414,34 @@ function convertShapeInDraft(space: DraftSpace, id: string): void {
 }
 
 /** Whether Objeto › Transformar › Restablecer cuadro delimitador can act on a node (its content can take the rotation). */
-export const canResetBoundingBox = (node: Node): boolean => node.type === 'path' || node.type === 'compound' || node.type === 'group' || node.type === 'clipGroup';
+export const canResetBoundingBox = (node: Node): boolean =>
+  node.type === 'path' || node.type === 'compound' || node.type === 'group' || node.type === 'clipGroup' || (node.type === 'shape' && node.shape === 'rect');
+
+/**
+ * A live rectangle whose world matrix is a multiple of 90° (plus scale) takes it into its own size, radii and origin
+ * and stays live; its corners are circular again with the same radii. Returns false for any other angle or skew.
+ */
+function resetLiveRect(node: Draft<ShapeNode & { shape: 'rect' }>, k: Matrix, upright: Matrix, inverseParent: Matrix): boolean {
+  const aligned = (Math.abs(k[1]) < 1e-9 && Math.abs(k[2]) < 1e-9) || (Math.abs(k[0]) < 1e-9 && Math.abs(k[3]) < 1e-9);
+  if (!aligned) return false;
+  const { w, h, radii } = node.params;
+  const corners = [{ x: 0, y: 0 }, { x: w, y: 0 }, { x: w, y: h }, { x: 0, y: h }].map((c) => applyToPoint(k, c));
+  const minX = Math.min(...corners.map((c) => c.x));
+  const maxX = Math.max(...corners.map((c) => c.x));
+  const minY = Math.min(...corners.map((c) => c.y));
+  const maxY = Math.max(...corners.map((c) => c.y));
+  const next: number[] = [0, 0, 0, 0];
+  corners.forEach((c, i) => {
+    const right = c.x > (minX + maxX) / 2;
+    const bottom = c.y > (minY + maxY) / 2;
+    next[bottom ? (right ? 2 : 3) : right ? 1 : 0] = radii[i] as number;
+  });
+  node.params.w = maxX - minX;
+  node.params.h = maxY - minY;
+  node.params.radii = next as [number, number, number, number];
+  node.transform = multiply(inverseParent, multiply(upright, [1, 0, 0, 1, minX, minY]));
+  return true;
+}
 
 /**
  * Objeto › Transformar › Restablecer cuadro delimitador (Illustrator): the object keeps its place and look, but its
@@ -352,7 +458,7 @@ export const resetBoundingBox = (spaceId: string, ids: readonly string[], mergeK
     if (!space) return;
     for (const id of ids) {
       const frame = frameOf(space as Space, id);
-      const found = locateNode(space as Space, id);
+      let found = locateNode(space as Space, id);
       if (!frame || !found || !canResetBoundingBox(frame.node)) continue;
       const w = frame.world;
       const scale = Math.sqrt(Math.abs(w[0] * w[3] - w[1] * w[2])) || 1;
@@ -362,6 +468,13 @@ export const resetBoundingBox = (spaceId: string, ids: readonly string[], mergeK
       if (!inverseUpright || !inverseParent) continue;
       // Content matrix: from the old local space to the new one (the world stays the same: upright · k = w).
       const k = multiply(inverseUpright, w);
+      if (found.node.type === 'shape' && found.node.shape === 'rect') {
+        if (resetLiveRect(found.node as Draft<ShapeNode & { shape: 'rect' }>, k, upright, inverseParent)) continue;
+        // Any other angle cannot stay a live rectangle: it becomes a path first.
+        convertShapeInDraft(space, id);
+        found = locateNode(space as Space, id);
+        if (!found) continue;
+      }
       const mapAnchors = (anchors: Draft<Anchor>[]) => {
         for (const a of anchors) {
           a.p = applyToPoint(k, a.p);
