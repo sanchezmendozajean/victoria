@@ -6,7 +6,7 @@ import { runAction } from './actions';
 import type { IconId } from '../components/Icon';
 import { formatAccelerator, SHORTCUTS, type ShortcutAction } from './shortcuts';
 import { canMoveToSpace, moveToSpaceEntries } from './spaceMenus';
-import { actionContext, isClipSelection, isCompoundSelection } from './selectionActions';
+import { actionContext, canResetBoundingBoxSelection, isClipSelection, isCompoundSelection, resetBoundingBoxSelection } from './selectionActions';
 import { embedSelectedImage, imageFactsOf, relinkSelectedImage, unembedSelectedImage } from './imageObjectActions';
 import { locateNode, removeTextWarp } from '../../core';
 import { useUi } from './store';
@@ -66,6 +66,8 @@ export function CanvasContextMenu() {
           ? act('clip-release', t('layers.clipRelease'), 'clip-mask', 'object.clipRelease')
           : act('ungroup', t('menu.object.ungroup'), 'ungroup', 'object.ungroup'),
       { type: 'separator', id: 's1' },
+      { id: 'reset-bbox', label: t('menu.object.resetBoundingBox'), icon: 'reset-bbox', disabled: !canResetBoundingBoxSelection(), onSelect: resetBoundingBoxSelection },
+      { type: 'separator', id: 's1b' },
       act('front', t('menu.object.bringToFront'), 'arrange-front', 'object.bringToFront'),
       act('back', t('menu.object.sendToBack'), 'arrange-back', 'object.sendToBack'),
       { type: 'separator', id: 's2' },
