@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.2.2 — Restablecer cuadro delimitador en el clic derecho
+- **Menú contextual**: el clic derecho sobre el lienzo incluye **Restablecer cuadro delimitador**, con el mismo comportamiento que Objeto › Transformar.
+
 ## 1.2.1 — Esquinas redondeadas al redimensionar
 - **Rectángulos**: al redimensionar, la escala pasa al ancho y alto y las esquinas redondeadas siguen siendo circulares (antes se estiraban en elipses y deformaban los tiradores).
 - **Polígonos y estrellas**: una escala uniforme pasa al radio; un estiramiento no uniforme los convierte en trazado con esquinas circulares editables. Los trazados con esquinas redondeadas también conservan su forma al escalar.
