@@ -6,16 +6,19 @@ const ROTATE_SVG =
 
 export const ROTATE_CURSOR = `url("data:image/svg+xml,${encodeURIComponent(ROTATE_SVG)}") 12 12, crosshair`;
 
-/** The pointer arrow, tip at (4, 3) of a 28×28 box (same shape for Selection and Direct Selection, as in Illustrator). */
-const POINTER = "<path d='M4 3v19l5-4.6 3.4 7.6 3.2-1.4-3.4-7.4H19z'/>";
-const pointerSvg = (layers: string) => `url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns='http://www.w3.org/2000/svg' width='28' height='28' viewBox='0 0 28 28'>${layers}</svg>`)}") 4 3, default`;
+/**
+ * The pointer of Selection and Direct Selection (Illustrator's): a short arrowhead without a tail, tip at (4, 3) of a 28×28 box
+ * (drawn 2 px inside it so the edge of the tip is not cut; the hotspot is the tip), its lower edge dented in the middle.
+ */
+const POINTER = "<path d='M4 3L18.2 14.2 9.7 16.7 5.7 21.2z'/>";
+const pointerSvg = (layers: string) => `url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns='http://www.w3.org/2000/svg' width='28' height='28' viewBox='0 0 28 28'><g transform='translate(2 2)'>${layers}</g></svg>`)}") 6 5, default`;
 const pointerLayer = (stroke: string, width: number, fill: string) => `<g stroke='${stroke}' stroke-width='${width}' fill='${fill}' stroke-linejoin='round'>${POINTER}</g>`;
 
-/** Selection tool: black arrow with a white edge. */
-export const SELECT_CURSOR = pointerSvg(pointerLayer('white', 2.4, 'black') + pointerLayer('black', 0.1, 'black'));
+/** Selection tool: black arrowhead with a white edge. */
+export const SELECT_CURSOR = pointerSvg(pointerLayer('white', 2.4, 'white') + `<g fill='black'>${POINTER}</g>`);
 
 /**
- * Direct Selection tool: white arrow with a black edge (and a thin white one outside, to read on dark artwork). It is also
+ * Direct Selection tool: white arrowhead with a black edge (and a thin white one outside, to read on dark artwork). It is also
  * the arrow of the Selection tool while the pointer of a dragged object is over an anchor of another object, so releasing
  * leaves the grabbed point exactly there (Illustrator's "Snap to Point").
  */
@@ -24,7 +27,7 @@ export const ANCHOR_SNAP_CURSOR = DIRECT_CURSOR;
 
 /** The white arrow with a small square: Direct Selection over an anchor (or about to land on one). */
 export const DIRECT_ANCHOR_CURSOR = pointerSvg(
-  pointerLayer('white', 3.6, 'white') + pointerLayer('black', 1.4, 'white') + "<rect x='17' y='18' width='6' height='6' fill='black' stroke='white' stroke-width='1.2'/>",
+  pointerLayer('white', 3.6, 'white') + pointerLayer('black', 1.4, 'white') + "<rect x='16.5' y='17.5' width='5.5' height='5.5' fill='black' stroke='white' stroke-width='1.2'/>",
 );
 
 export type PenBadge = 'new' | 'continue' | 'close' | 'add' | 'delete' | 'convert' | 'none';
