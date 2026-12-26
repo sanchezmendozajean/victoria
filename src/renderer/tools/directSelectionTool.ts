@@ -272,10 +272,17 @@ export function createDirectSelectionTool(id: 'tool-direct-select' | 'tool-group
         : action.type === 'anchors'
           ? { ...action, primary: { ...action.primary, frame: originals.get(action.primary.frame.path.id)?.frame ?? action.primary.frame } }
           : action;
-    // Alt copies whole objects: only when every anchor of every path of the dragged objects is picked (a plain "grab the object by an anchor").
+    // Alt copies whole objects: only when every anchor of every path of the selection is picked (a plain "grab the object by an anchor").
+    // The objects are the selected ones (a group stays a group): cloning the paths inside a clipping group would leave the
+    // copies under its mask, clipped away and invisible.
     const owners = [...new Set(picked.map((f) => f.owner.id))];
-    const allPicked = action.type === 'anchors' && picked.length > 0 && picked.every((f) => selectedAnchorIndices(selection, f.path.id).length >= f.path.anchors.length) && owners.every((id) => pathsOfNodes(fresh, [id]).length === picked.filter((f) => f.owner.id === id).length);
-    const copyOf = allPicked ? { ids: owners, selection } : undefined;
+    const allPicked =
+      action.type === 'anchors' &&
+      picked.length > 0 &&
+      picked.length === selectedFrames(host).length &&
+      picked.every((f) => selectedAnchorIndices(selection, f.path.id).length >= f.path.anchors.length) &&
+      owners.every((id) => pathsOfNodes(fresh, [id]).length === picked.filter((f) => f.owner.id === id).length);
+    const copyOf = allPicked ? { ids: selectedTopLevel(host), selection } : undefined;
     state = { kind: 'drag', doc: press.doc, action: relocatedAction, key, originals, ids: [], bounds: null, applied: { x: 0, y: 0 }, snapPoints: collectSnapPoints(host, relocatedAction, originals, selection), snapSegments: collectSnapSegments(host, relocatedAction, originals, selection), wholes, copyOf };
     drag(event, host, state);
   }

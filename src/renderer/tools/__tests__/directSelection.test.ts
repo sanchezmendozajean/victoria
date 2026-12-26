@@ -748,6 +748,28 @@ describe('Direct Selection · dragging a whole object by one of its anchors', ()
   });
 });
 
+describe('Direct Selection · duplicating a clipping group with Alt', () => {
+  it('copies the group, not the paths inside it (those would stay under the mask and vanish)', () => {
+    const { t, tool } = setup();
+    const mask = createPath(t.ids, [corner(0, 0), corner(200, 0), corner(200, 200), corner(0, 200)], true);
+    const content = createPath(t.ids, [corner(50, 50), corner(150, 50), corner(100, 150)], true);
+    const clip = createClipGroup(t.ids, [mask, content]);
+    t.add(clip);
+    t.session.select(selectOnly(t.space().id, [clip.id]));
+    // Every anchor picked, as Ctrl does in the Selection tool.
+    t.session.select(withAnchors(t.session.selection, { [mask.id]: [0, 1, 2, 3], [content.id]: [0, 1, 2] }));
+    tool.onPointerDown(ev(0, 0), t.host);
+    tool.onPointerMove(ev(10, 10), t.host);
+    tool.onPointerMove(ev(300, 40, { altKey: true }), t.host);
+    tool.onPointerUp(ev(300, 40, { altKey: true }), t.host);
+    const top = t.space().layers[0]!.children as Node[];
+    expect(top.map((n) => n.type)).toEqual(['clipGroup', 'clipGroup']);
+    expect((top[0] as { children: Node[] }).children).toHaveLength(2); // the original keeps its content
+    expect(selectedIds(t)).toHaveLength(1);
+    expect(top.some((n) => n.id === selectedIds(t)[0])).toBe(true);
+  });
+});
+
 describe('Direct Selection · clipping groups', () => {
   /** A clip group whose mask is a square at (0,0)-(200,200) and whose content is a triangle with anchors at (50,50), (150,50), (100,150). */
   const clipped = (t: TestHost) => {
