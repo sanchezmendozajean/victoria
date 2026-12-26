@@ -143,12 +143,14 @@ export function snapPoint(point: Vec2, sources: SnapSources, tolerance: number):
 }
 
 /**
- * Every anchor of the visible objects of a Space, in Space coordinates, except those of the objects in `exclude`
+ * Every anchor of the visible objects of a Space (clipping paths included), in Space coordinates, except those of the objects in `exclude`
  * (and of text and of the generated steps of a live blend): what a dragged anchor or handle can snap to.
  */
 export function objectAnchorPoints(space: Space, exclude: ReadonlySet<string> = new Set()): Vec2[] {
   const out: Vec2[] = [];
-  for (const item of indexFor(space).items) {
+  const index = indexFor(space);
+  // Clipping paths are kept apart from the items (they never block a click), but their anchors are real corners to snap to.
+  for (const item of [...index.items, ...index.maskItems]) {
     if (item.generated || exclude.has(item.id) || item.ancestors.some((a) => exclude.has(a.id))) continue;
     if (item.node.type === 'text') continue;
     const geometry = nodeGeometry(item.node);

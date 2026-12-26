@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { cornerAnchor, createCompound, createPath, pathFrameOf, selectionBounds, selectOnly, translation, type PathNode } from '../../../core';
+import { cornerAnchor, createClipGroup, createCompound, createPath, pathFrameOf, selectionBounds, selectOnly, translation, type PathNode } from '../../../core';
 import { createSelectionTool } from '../selectionTool';
 import { createTransformTool } from '../transformTools';
 import { click, createTestHost, drag, ev, nodeX, nodeY, selectedIds } from './fakeHost';
@@ -773,5 +773,23 @@ describe('Selection tool · snap to point while dragging an object', () => {
     tool.onPointerUp(ev(210, 190), t.host);
     expect(nodeX(t, a.id)).toBe(160);
     expect(nodeY(t, a.id)).toBe(140);
+  });
+
+  it('also snaps to the corners of a clipping mask', () => {
+    const { t, tool } = setup();
+    const a = t.rect(0, 0);
+    const mask = createPath(t.ids, [cornerAnchor({ x: 0, y: 0 }), cornerAnchor({ x: 100, y: 0 }), cornerAnchor({ x: 100, y: 100 }), cornerAnchor({ x: 0, y: 100 })], true);
+    const inside = createPath(t.ids, [cornerAnchor({ x: 10, y: 10 }), cornerAnchor({ x: 40, y: 10 }), cornerAnchor({ x: 40, y: 40 })], true);
+    const clip = createClipGroup(t.ids, [mask, inside]);
+    clip.transform = translation(300, 300);
+    t.add(clip);
+    click(tool, t, 50, 50);
+    tool.onPointerDown(ev(50, 50), t.host);
+    tool.onPointerMove(ev(200, 200), t.host);
+    tool.onPointerMove(ev(401, 399), t.host); // near the mask corner (400, 400)
+    expect(tool.cursor(false)).not.toBe('move');
+    tool.onPointerUp(ev(401, 399), t.host);
+    expect(nodeX(t, a.id)).toBe(350);
+    expect(nodeY(t, a.id)).toBe(350);
   });
 });
