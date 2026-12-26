@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.2.5 — Contornear trazo sin hendiduras y lienzo sin franjas
+- **Lienzo**: al desplazarte o alejar el zoom en documentos pesados ya no queda una franja vacía en el borde mientras dura el gesto; lo que entra en pantalla se pinta al momento.
+- **Contornear trazo y Desplazar trazado**: las esquinas redondeadas ya no salen con bultos ni hendiduras donde el arco se une a los lados rectos; el reajuste a Béziers conserva los arcos.
+
 ## 1.2.4 — Prefijo de exportación por Espacio
 - **Exportar**: el prefijo de los nombres de archivo es ahora **por Espacio**: con varios Espacios en la exportación, cada uno tiene su propio campo (los que lo dejan vacío se nombran «Documento-Espacio-Mesa»). El prefijo único guardado en versiones anteriores no se conserva.
 
