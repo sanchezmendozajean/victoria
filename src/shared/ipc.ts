@@ -108,6 +108,8 @@ export interface PrinterEntry {
 /** A print job (Archivo › Imprimir): one SVG per page at its real size (1 unit = 1 pt); each page has its own size. */
 export interface PrintRequest {
   pages: string[];
+  /** The same pages as one PDF written by Victoria; when present the printer gets it instead of a PDF made from the SVGs. */
+  pdf?: Uint8Array;
   sizes: Array<{ w: number; h: number }>;
   /** null = the default printer. */
   printer: string | null;

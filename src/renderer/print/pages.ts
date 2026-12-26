@@ -9,6 +9,7 @@ import {
   parseArtboardRange,
   planPage,
   resolveOrientation,
+  writePdf,
   writeSvg,
   type Artboard,
   type Document,
@@ -21,7 +22,7 @@ import {
   type PrintScale,
   type RangeError,
 } from '../../core';
-import { prepareAssets } from '../export/raster';
+import { effectPainter, prepareAssets } from '../export/raster';
 
 /** Everything the Print dialog asks (specs/08 · Imprimir). */
 export interface PrintSettings {
@@ -182,4 +183,19 @@ export async function renderPage(doc: Document, session: DocumentSession, s: Pri
   const formats: Record<string, ImageResource['format']> = Object.fromEntries(Object.entries(doc.resources.images).map(([hash, r]) => [hash, r.format]));
   const layout = layoutOf(s);
   return writeSvg(pageScene(content, plan, options.marks === false ? { ...layout, marks: null } : layout, target.artboard), session.images, { minify: true, imageFormats: formats }).svg;
+}
+
+/**
+ * All the pages as one PDF written by Victoria itself (the writer behind Exportar), one page per sheet at its real size.
+ * It is what reaches the printer on Windows: the PDF Chromium makes from the SVGs lets touching shapes show a light seam.
+ */
+export async function renderPdf(doc: Document, session: DocumentSession, s: PrintSettings, pages: readonly PlannedPage[]): Promise<Uint8Array> {
+  const formats: Record<string, ImageResource['format']> = Object.fromEntries(Object.entries(doc.resources.images).map(([hash, r]) => [hash, r.format]));
+  const layout = layoutOf(s);
+  const scenes = [];
+  for (const { target, plan } of pages) {
+    await prepareAssets(target.space, session.images);
+    scenes.push(pageScene(buildScene(target.space, { resources: doc.resources, region: plan.region }), plan, layout, target.artboard));
+  }
+  return (await writePdf(scenes, session.images, { imageFormats: formats, rasterizeEffect: effectPainter(session.images, formats, 150) })).bytes;
 }

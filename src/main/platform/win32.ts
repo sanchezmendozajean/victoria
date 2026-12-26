@@ -20,8 +20,18 @@ export const win32: Platform = {
       execFile('rundll32', ['printui.dll,PrintUIEntry', '/e', '/n', printer], (error) => (error ? reject(error) : resolve()));
     }),
 
-  // webContents.print from a hidden window that shows the pages at their real size.
-  print: (job) => printJob(job),
+  // The pages become the same PDF as "Exportar" and SumatraPDF sends it to the printer (webContents.print draws a light
+  // line where two shapes touch).
+  print: (job) =>
+    printJob(job, {
+      printPdf: async (file, o) => {
+        // CommonJS module: depending on the loader its exports are named or under `default`.
+        const mod = await import('pdf-to-printer');
+        const print = mod.print ?? (mod as unknown as { default?: Pick<typeof mod, 'print'> }).default?.print;
+        if (typeof print !== 'function') throw new Error('pdf-to-printer could not be loaded');
+        await print(file, { ...(o.printer ? { printer: o.printer } : {}), copies: o.copies, monochrome: !o.color, scale: 'shrink' });
+      },
+    }),
 
   // The NSIS installer registers .vict (electron-builder fileAssociations); nothing to do at runtime.
   registerFileAssociation: () => undefined,

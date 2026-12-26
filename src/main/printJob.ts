@@ -30,6 +30,7 @@ export function validateJob(job: unknown): asserts job is PrintJob {
   if (typeof j.copies !== 'number' || !Number.isInteger(j.copies) || j.copies < 1 || j.copies > 999) throw new Error('Invalid copies');
   if (j.printer !== null && (typeof j.printer !== 'string' || j.printer.length === 0 || j.printer.length > 256)) throw new Error('Invalid printer');
   if (typeof j.collate !== 'boolean' || typeof j.color !== 'boolean') throw new Error('Invalid job options');
+  if (j.pdf !== undefined && (!(j.pdf instanceof Uint8Array) || j.pdf.length > MAX_BYTES)) throw new Error('Invalid PDF');
   if (typeof j.title !== 'string') throw new Error('Invalid title');
   if (j.pdfPath !== undefined && typeof j.pdfPath !== 'string') throw new Error('Invalid PDF path');
 }

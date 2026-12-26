@@ -17,6 +17,8 @@ export interface PrinterInfo {
 /** What is printed: one SVG document per page (1 unit = 1 pt), each of its own size in pt. */
 export interface PrintJob {
   pages: string[];
+  /** The pages as one PDF written by Victoria (see PrintRequest). */
+  pdf?: Uint8Array;
   sizes: Array<{ w: number; h: number }>;
   /** null = the default printer. */
   printer: string | null;

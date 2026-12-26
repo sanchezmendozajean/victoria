@@ -18,6 +18,7 @@ import {
   printWarnings,
   rememberable,
   renderPage,
+  renderPdf,
   type PlannedPage,
   type PrintSettings,
   type PrintWarning,
@@ -192,8 +193,11 @@ function PrintForm() {
     try {
       const svgs: string[] = [];
       for (const p of pages) svgs.push(await renderPage(doc, session, settings, p));
+      // The printer gets Victoria's own PDF (same writer as Exportar); the SVGs stay for the PDF destination and the preview.
+      const pdf = toPdf ? undefined : await renderPdf(doc, session, settings, pages);
       const outcome = await window.victoria.print({
         pages: svgs,
+        pdf,
         sizes: pages.map((p) => p.plan.page),
         printer: toPdf ? null : destination,
         toPdf,

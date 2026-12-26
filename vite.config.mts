@@ -45,7 +45,7 @@ export default defineConfig({
       main: {
         entry: 'src/main/index.ts',
         // electron-updater loads its platform updaters lazily: it stays a real dependency of the package.
-        vite: { build: { outDir: 'dist-electron/main', rolldownOptions: { external: ['electron-updater'] } } },
+        vite: { build: { outDir: 'dist-electron/main', rolldownOptions: { external: ['electron-updater', 'pdf-to-printer'] } } },
       },
       preload: {
         input: 'src/preload/index.ts',

@@ -2,6 +2,7 @@ import { app, BrowserWindow } from 'electron';
 import { execFile } from 'node:child_process';
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
+import { PDFDocument } from 'pdf-lib';
 import type { PrintJob } from './platform/types';
 import { pagesHtml, sheetOf, printSteps, runsOf, validateJob } from './printJob';
 
@@ -15,7 +16,21 @@ function lp(args: string[]): Promise<void> {
   });
 }
 
+/** The pages `from`..`to` (0-based, `to` exclusive) of a PDF, as a PDF of their own. */
+async function pagesOf(bytes: Uint8Array, from: number, to: number): Promise<Uint8Array> {
+  const source = await PDFDocument.load(bytes);
+  const out = await PDFDocument.create();
+  for (const page of await out.copyPages(source, Array.from({ length: to - from }, (_, i) => from + i))) out.addPage(page);
+  return out.save();
+}
+
 export interface PrintOptions {
+  /**
+   * Prints a PDF file with the system (Windows: SumatraPDF through pdf-to-printer). When set, the job goes to the printer
+   * as the same PDF Chromium writes for "Exportar", which keeps the vector exact: Chromium's own printing path redraws every
+   * shape through the driver, and the edge shared by two touching shapes shows as a light line.
+   */
+  printPdf?: (file: string, run: { printer: string | null; copies: number; color: boolean; landscape: boolean }) => Promise<void>;
   /** On Linux, when Chromium cannot print, send a PDF to CUPS with `lp` (no scaling, the paper size of the job). */
   cupsFallback?: boolean;
 }
@@ -50,6 +65,12 @@ export async function printJob(job: PrintJob, options: PrintOptions = {}): Promi
       const { run } = step;
       const win = await show(run.from, run.to);
       const sheet = sheetOf(run);
+      if (options.printPdf) {
+        const file = path.join(dir, `job-${run.from}.pdf`);
+        await writeFile(file, job.pdf ? await pagesOf(job.pdf, run.from, run.to) : await pdf(win));
+        await options.printPdf(file, { printer: job.printer, copies: step.copies, color: job.color, landscape: sheet.landscape });
+        continue;
+      }
       const failure = await new Promise<string | null>((resolve) => {
         win.webContents.print(
           {

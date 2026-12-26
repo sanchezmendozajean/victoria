@@ -1,5 +1,8 @@
 # Changelog
 
+## Sin publicar
+- **Imprimir (Windows)**: la impresión directa envía a la impresora el mismo PDF que escribe Exportar (con SumatraPDF, vía `pdf-to-printer`), no el que Chromium hace desde el SVG. Antes, dos formas que se tocaban mostraban una línea clara en la costura.
+
 ## 1.2.2 — Restablecer cuadro delimitador en el clic derecho
 - **Menú contextual**: el clic derecho sobre el lienzo incluye **Restablecer cuadro delimitador**, con el mismo comportamiento que Objeto › Transformar.
 
