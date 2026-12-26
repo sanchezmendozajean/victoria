@@ -40,7 +40,7 @@ import {
 } from '../../core';
 import { t } from '../i18n';
 import { constrainTo45 } from './boxGeometry';
-import { ANCHOR_SNAP_CURSOR } from './cursors';
+import { DIRECT_ANCHOR_CURSOR, DIRECT_CURSOR } from './cursors';
 import { createWidgetDrag } from './widgetDrag';
 import { framesNear } from './pathHits';
 import { boxOf, currentSelection, dragged, selectedTopLevel, snapDelta } from './shared';
@@ -507,7 +507,7 @@ export function createDirectSelectionTool(id: 'tool-direct-select' | 'tool-group
 
   return {
     id,
-    cursor: () => (anchorSnapped && state.kind === 'drag' ? ANCHOR_SNAP_CURSOR : 'default'),
+    cursor: () => ((anchorSnapped && state.kind === 'drag') || (hovered && state.kind === 'idle') ? DIRECT_ANCHOR_CURSOR : DIRECT_CURSOR),
 
     onPointerDown(event, host) {
       const { session, space } = host;

@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { cornerAnchor, createClipGroup, createCompound, createPath, pathFrameOf, selectionBounds, selectOnly, translation, type PathNode } from '../../../core';
+import { ANCHOR_SNAP_CURSOR, SELECT_CURSOR } from '../cursors';
 import { createSelectionTool } from '../selectionTool';
 import { createTransformTool } from '../transformTools';
 import { click, createTestHost, drag, ev, nodeX, nodeY, selectedIds } from './fakeHost';
@@ -475,7 +476,7 @@ describe('Selection tool · bounding box (specs/03 · Selección)', () => {
     tool.onPointerMove(ev(110, -10), t.host);
     expect(tool.cursor(false)).toContain('url(');
     tool.onPointerMove(ev(50, 50), t.host);
-    expect(tool.cursor(false)).toBe('default');
+    expect(tool.cursor(false)).toBe(SELECT_CURSOR);
   });
 
   it('has no handles while edges are hidden', () => {
@@ -753,9 +754,9 @@ describe('Selection tool · snap to point while dragging an object', () => {
     click(tool, t, 50, 50);
     tool.onPointerDown(ev(50, 50), t.host);
     tool.onPointerMove(ev(200, 200), t.host);
-    expect(tool.cursor(false)).toBe('move');
+    expect(tool.cursor(false)).toBe(SELECT_CURSOR);
     tool.onPointerMove(ev(302, 299), t.host); // 2 px from the anchor (300, 300)
-    expect(tool.cursor(false)).not.toBe('move'); // the white arrow
+    expect(tool.cursor(false)).toBe(ANCHOR_SNAP_CURSOR); // the white arrow
     tool.onPointerUp(ev(302, 299), t.host);
     expect(nodeX(t, a.id)).toBe(250); // (50, 50) + 250 = (300, 300)
     expect(nodeY(t, a.id)).toBe(250);
@@ -769,7 +770,7 @@ describe('Selection tool · snap to point while dragging an object', () => {
     tool.onPointerDown(ev(50, 50), t.host);
     tool.onPointerMove(ev(200, 200), t.host);
     tool.onPointerMove(ev(210, 190), t.host);
-    expect(tool.cursor(false)).toBe('move');
+    expect(tool.cursor(false)).toBe(SELECT_CURSOR);
     tool.onPointerUp(ev(210, 190), t.host);
     expect(nodeX(t, a.id)).toBe(160);
     expect(nodeY(t, a.id)).toBe(140);
@@ -787,7 +788,7 @@ describe('Selection tool · snap to point while dragging an object', () => {
     tool.onPointerDown(ev(50, 50), t.host);
     tool.onPointerMove(ev(200, 200), t.host);
     tool.onPointerMove(ev(401, 399), t.host); // near the mask corner (400, 400)
-    expect(tool.cursor(false)).not.toBe('move');
+    expect(tool.cursor(false)).toBe(ANCHOR_SNAP_CURSOR);
     tool.onPointerUp(ev(401, 399), t.host);
     expect(nodeX(t, a.id)).toBe(350);
     expect(nodeY(t, a.id)).toBe(350);

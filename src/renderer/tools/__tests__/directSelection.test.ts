@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { createClipGroup, createCompound, createGroup, createLine, createPath, pathFrameOf, pointOnSegment, segmentsOf, selectOnly, translation, withAnchors, type Anchor, type Node, type PathNode } from '../../../core';
+import { DIRECT_ANCHOR_CURSOR, DIRECT_CURSOR } from '../cursors';
 import { createDirectSelectionTool } from '../directSelectionTool';
 import { createLassoTool } from '../lassoTool';
 import { click, createTestHost, drag, ev, selectedIds, type TestHost } from './fakeHost';
@@ -818,12 +819,12 @@ describe('Direct Selection · snap to point (smart guides off)', () => {
     const { t, tool, a } = grab();
     tool.onPointerDown(ev(0, 0), t.host);
     tool.onPointerMove(ev(100, 100), t.host);
-    expect(tool.cursor(false)).toBe('default');
+    expect(tool.cursor(false)).toBe(DIRECT_CURSOR);
     tool.onPointerMove(ev(302, 299), t.host); // 2 px from the anchor (300, 300)
-    expect(tool.cursor(false)).not.toBe('default');
+    expect(tool.cursor(false)).toBe(DIRECT_ANCHOR_CURSOR);
     tool.onPointerUp(ev(302, 299), t.host);
     expect(worldAnchor(t, a.id)).toEqual({ x: 300, y: 300 });
-    expect(tool.cursor(false)).toBe('default');
+    expect(tool.cursor(false)).toBe(DIRECT_CURSOR);
   });
 
   it('away from every anchor the object follows the pointer', () => {
