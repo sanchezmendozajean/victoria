@@ -43,8 +43,8 @@ export interface ExportMemory {
   includeBleed: boolean;
   jpgQuality: number;
   minifySvg: boolean;
-  /** Prefix of the exported file names. */
-  prefix: string;
+  /** Prefix of the exported file names, by Space id. */
+  prefixes: Record<string, string>;
   pdfSinglePdf: boolean;
   /** Resolution (ppi) of the pictures that stand for shadows, glows and blur in a PDF. */
   pdfEffectPpi: number;
@@ -64,7 +64,7 @@ export const DEFAULT_EXPORT_MEMORY: ExportMemory = {
   includeBleed: false,
   jpgQuality: 90,
   minifySvg: false,
-  prefix: '',
+  prefixes: {},
   pdfSinglePdf: true,
   pdfEffectPpi: 150,
   rows: [{ format: 'png', ppi: 72, suffix: '' }],
@@ -82,6 +82,10 @@ function sanitizeExportMemory(raw: unknown): ExportMemory {
         return format ? [{ format, ppi: num(row.ppi, 1, 1200, 72), suffix: typeof row.suffix === 'string' ? row.suffix.slice(0, 40) : '' }] : [];
       })
     : [];
+  const prefixes: Record<string, string> = {};
+  if (typeof e.prefixes === 'object' && e.prefixes !== null) {
+    for (const [id, value] of Object.entries(e.prefixes).slice(0, 200)) if (typeof value === 'string' && value !== '') prefixes[id] = value.slice(0, 60);
+  }
   return {
     format: EXPORT_FORMATS.find((f) => f === e.format) ?? d.format,
     scope: EXPORT_SCOPES.find((s) => s === e.scope) ?? d.scope,
@@ -90,7 +94,7 @@ function sanitizeExportMemory(raw: unknown): ExportMemory {
     includeBleed: typeof e.includeBleed === 'boolean' ? e.includeBleed : d.includeBleed,
     jpgQuality: num(e.jpgQuality, 1, 100, d.jpgQuality),
     minifySvg: typeof e.minifySvg === 'boolean' ? e.minifySvg : d.minifySvg,
-    prefix: typeof e.prefix === 'string' ? e.prefix.slice(0, 60) : d.prefix,
+    prefixes,
     pdfSinglePdf: typeof e.pdfSinglePdf === 'boolean' ? e.pdfSinglePdf : d.pdfSinglePdf,
     pdfEffectPpi: num(e.pdfEffectPpi, 72, 600, d.pdfEffectPpi),
     rows: rows.length > 0 ? rows : d.rows,

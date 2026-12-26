@@ -40,11 +40,11 @@ export interface ExportOptions {
   pdfSinglePdf: boolean;
   /** Resolution (ppi) of the pictures that stand for shadows, glows and blur in a PDF. */
   pdfEffectPpi: number;
-  /** Text put before each artboard's name in the file names (empty: «Documento-Mesa»). */
-  prefix: string;
+  /** Text put before each artboard's name in the file names, by Space id (empty or missing: «Documento-Mesa»). */
+  prefixes: Record<string, string>;
 }
 
-export const DEFAULT_EXPORT_OPTIONS: ExportOptions = { prefix: '', background: 'transparent', includeBleed: false, jpgQuality: 90, minifySvg: false, pdfSinglePdf: true, pdfEffectPpi: 150 };
+export const DEFAULT_EXPORT_OPTIONS: ExportOptions = { prefixes: {}, background: 'transparent', includeBleed: false, jpgQuality: 90, minifySvg: false, pdfSinglePdf: true, pdfEffectPpi: 150 };
 
 export interface ExportJob {
   document: Document;
@@ -91,7 +91,7 @@ export function plannedNames(job: Pick<ExportJob, 'documentName' | 'targets' | '
       if (targets.length > 0) names.push(`${safeFileName(job.documentName)}${output.suffix}.pdf`);
       continue;
     }
-    for (const planned of planFiles({ documentName: job.documentName, targets, format: output.format, suffix: output.suffix, withSpaceName, prefix: options.prefix })) names.push(planned.name);
+    for (const planned of planFiles({ documentName: job.documentName, targets, format: output.format, suffix: output.suffix, withSpaceName, prefixes: options.prefixes })) names.push(planned.name);
   }
   return names;
 }
@@ -122,7 +122,7 @@ export async function generateExport(job: ExportJob): Promise<ExportReport> {
       finished({ name: `${safeFileName(job.documentName)}${output.suffix}.pdf`, bytes: result.bytes });
       continue;
     }
-    for (const planned of planFiles({ documentName: job.documentName, targets, format: output.format, suffix: output.suffix, withSpaceName, prefix: options.prefix })) {
+    for (const planned of planFiles({ documentName: job.documentName, targets, format: output.format, suffix: output.suffix, withSpaceName, prefixes: options.prefixes })) {
       const { space, artboard } = planned.target;
       let bytes: Uint8Array;
       if (output.format === 'png' || output.format === 'jpg') {

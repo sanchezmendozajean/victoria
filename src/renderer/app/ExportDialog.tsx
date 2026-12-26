@@ -97,7 +97,7 @@ function ExportForm({ mode }: { mode: 'as' | 'screens' }) {
     includeBleed: memory.includeBleed,
     jpgQuality: memory.jpgQuality,
     minifySvg: memory.minifySvg,
-    prefix: memory.prefix,
+    prefixes: memory.prefixes,
     pdfSinglePdf: mode === 'as' ? memory.pdfSinglePdf : false,
     pdfEffectPpi: memory.pdfEffectPpi,
   });
@@ -119,7 +119,7 @@ function ExportForm({ mode }: { mode: 'as' | 'screens' }) {
 
   const run = async () => {
     if (busy) return;
-    const common = { background: options.background, includeBleed: options.includeBleed, jpgQuality: options.jpgQuality, minifySvg: options.minifySvg, prefix: options.prefix, pdfEffectPpi: options.pdfEffectPpi };
+    const common = { background: options.background, includeBleed: options.includeBleed, jpgQuality: options.jpgQuality, minifySvg: options.minifySvg, prefixes: Object.fromEntries(Object.entries(options.prefixes).filter(([, v]) => v !== '')), pdfEffectPpi: options.pdfEffectPpi };
     usePreferences.getState().set({ exportMemory: { ...memory, ...common, ...(mode === 'as' ? { format, scope, ppi, pdfSinglePdf: options.pdfSinglePdf } : { rows, openWhenDone }) } });
     setBusy(t('export.running', { done: 0, total: 0 }));
     const finished = await runJob(
@@ -154,21 +154,28 @@ function ExportForm({ mode }: { mode: 'as' | 'screens' }) {
     </div>
   );
 
-  const prefixRow = (
-    <div className="vc-form__row">
-      <label>{t('export.prefix')}</label>
-      <input
-        className="vc-export__prefix"
-        type="text"
-        value={options.prefix}
-        maxLength={60}
-        placeholder={t('export.prefixPlaceholder')}
-        aria-label={t('export.prefix')}
-        data-testid="export-prefix"
-        onChange={(event) => patch({ prefix: event.target.value })}
-      />
-    </div>
-  );
+  // One prefix per Space that takes part in the export (a single field when there is only one).
+  const exportingTargets = mode === 'as' ? exportTargets(doc, scope, activeSpace ? (activeArtboard[activeSpace.id] ?? null) : null) : everyTarget.filter((tg) => checked.has(keyOf(tg)));
+  const prefixSpaces = [...new Map(exportingTargets.map((tg) => [tg.space.id, tg.space])).values()];
+  if (prefixSpaces.length === 0 && activeSpace) prefixSpaces.push(activeSpace);
+  const prefixRows = prefixSpaces.map((space) => {
+    const label = prefixSpaces.length > 1 ? `${t('export.prefix')} · ${space.name}` : t('export.prefix');
+    return (
+      <div className="vc-form__row" key={space.id}>
+        <label>{label}</label>
+        <input
+          className="vc-export__prefix"
+          type="text"
+          value={options.prefixes[space.id] ?? ''}
+          maxLength={60}
+          placeholder={t('export.prefixPlaceholder')}
+          aria-label={label}
+          data-testid={prefixSpaces.length > 1 ? `export-prefix-${space.id}` : 'export-prefix'}
+          onChange={(event) => patch({ prefixes: { ...options.prefixes, [space.id]: event.target.value } })}
+        />
+      </div>
+    );
+  });
 
   const backgroundRow = (
     <div className="vc-form__row">
@@ -238,7 +245,7 @@ function ExportForm({ mode }: { mode: 'as' | 'screens' }) {
             {format === 'svg' && <CheckRow checked={options.minifySvg} onChange={(minifySvg) => patch({ minifySvg })} label={t('export.minify')} testId="export-minify" />}
             {format === 'pdf' && <NumberRow label={t('export.pdfEffectPpi')} value={options.pdfEffectPpi} onCommit={(v) => patch({ pdfEffectPpi: Math.min(600, Math.max(72, Math.round(v))) })} testId="export-pdf-effect-ppi" min={72} max={600} suffix={t('export.ppi')} />}
             {format === 'pdf' && scope !== 'active-artboard' && <CheckRow checked={options.pdfSinglePdf} onChange={(pdfSinglePdf) => patch({ pdfSinglePdf })} label={t('export.pdfSingle')} testId="export-pdf-single" />}
-            {!(format === 'pdf' && options.pdfSinglePdf && scope !== 'active-artboard') && prefixRow}
+            {!(format === 'pdf' && options.pdfSinglePdf && scope !== 'active-artboard') && prefixRows}
           </>
         ) : (
           <>
@@ -306,7 +313,7 @@ function ExportForm({ mode }: { mode: 'as' | 'screens' }) {
               <Icon id="plus" size={12} /> {t('export.addFormat')}
             </button>
             {backgroundRow}
-            {prefixRow}
+            {prefixRows}
             {folderRow}
             <CheckRow checked={openWhenDone} onChange={setOpenWhenDone} label={t('export.openWhenDone')} testId="export-open" />
           </>

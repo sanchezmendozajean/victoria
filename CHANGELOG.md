@@ -1,5 +1,8 @@
 # Changelog
 
+## Sin publicar
+- **Exportar**: el prefijo de los nombres de archivo es ahora **por Espacio**: con varios Espacios en la exportación, cada uno tiene su propio campo (los que lo dejan vacío se nombran «Documento-Espacio-Mesa»). El prefijo único guardado en versiones anteriores no se conserva.
+
 ## 1.2.3 — Impresión sin costuras, ajuste a punto y cursores de Illustrator
 - **Imprimir (Windows)**: la impresión directa envía a la impresora el mismo PDF que escribe Exportar (con SumatraPDF, vía `pdf-to-printer`), no el que Chromium hace desde el SVG. Antes, dos formas que se tocaban mostraban una línea clara en la costura.
 - **Ajustar a punto**: al arrastrar un objeto con Selección, o un nodo (o un objeto agarrado por un nodo, como con Ctrl) con Selección directa, el cursor se vuelve blanco sobre un nodo de otro objeto y el punto agarrado queda exactamente allí, aunque las guías inteligentes estén desactivadas (con ellas activas se sigue mostrando la etiqueta «ancla»). Mayús lo desactiva. También cuentan los nodos de las máscaras de recorte, y un objeto nunca se ajusta a sus propias esquinas de origen.
