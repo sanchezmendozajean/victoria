@@ -7,28 +7,83 @@ const ROTATE_SVG =
 export const ROTATE_CURSOR = `url("data:image/svg+xml,${encodeURIComponent(ROTATE_SVG)}") 12 12, crosshair`;
 
 /**
- * The pointer of Selection and Direct Selection (Illustrator's): a short arrowhead without a tail, tip at (4, 3) of a 28×28 box
- * (drawn 2 px inside it so the edge of the tip is not cut; the hotspot is the tip), its lower edge dented in the middle.
+ * Pixel maps of Illustrator's pointers, tip at the upper left (the hotspot is the pixel at 0, 0): `#` white, `o` black,
+ * `.` transparent. They are drawn crisp at their own size, one pixel per cursor pixel.
  */
-const POINTER = "<path d='M4 3L18.2 14.2 9.7 16.7 5.7 21.2z'/>";
-const pointerSvg = (layers: string) => `url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns='http://www.w3.org/2000/svg' width='28' height='28' viewBox='0 0 28 28'><g transform='translate(2 2)'>${layers}</g></svg>`)}") 6 5, default`;
-const pointerLayer = (stroke: string, width: number, fill: string) => `<g stroke='${stroke}' stroke-width='${width}' fill='${fill}' stroke-linejoin='round'>${POINTER}</g>`;
+const SELECT_PIXELS = [
+  '##............',
+  '###...........',
+  '#o##..........',
+  '#oo##.........',
+  '#ooo##........',
+  '#oooo##.......',
+  '#ooooo##......',
+  '#oooooo##.....',
+  '#ooooooo##....',
+  '#oooooooo##...',
+  '#ooooooooo##..',
+  '#oooooooooo##.',
+  '#oooo########.',
+  '#ooo##........',
+  '#oo##.........',
+  '#o##..........',
+  '###...........',
+  '##............',
+];
+const DIRECT_PIXELS = [
+  '##............',
+  '###...........',
+  '#o##..........',
+  '#oo##.........',
+  '#ooo##........',
+  '#o#oo##.......',
+  '#o##oo##......',
+  '#o###oo##.....',
+  '#o####oo##....',
+  '#o#####oo##...',
+  '#o######oo##..',
+  '#o##ooooooo##.',
+  '#o#oo########.',
+  '#ooo##........',
+  '#oo##.........',
+  '#o##..........',
+  '###...........',
+  '##............',
+];
+
+/** Pixels written into rows (`at` = column, row of the pixel at the badge's upper left). */
+function stamp(rows: readonly string[], badge: readonly string[], at: { x: number; y: number }, width: number, height: number): string[] {
+  const grid = Array.from({ length: height }, (_, y) => (rows[y] ?? '').padEnd(width, '.').split(''));
+  badge.forEach((line, dy) => [...line].forEach((c, dx) => (grid[at.y + dy]![at.x + dx] = c)));
+  return grid.map((r) => r.join(''));
+}
+
+function pixelCursor(rows: readonly string[]): string {
+  const runs = (ch: string, fill: string) => {
+    let d = '';
+    rows.forEach((row, y) => {
+      for (const m of row.matchAll(new RegExp(`\\${ch}+`, 'g'))) d += `M${m.index} ${y}h${m[0].length}v1h-${m[0].length}z`;
+    });
+    return d ? `<path fill='${fill}' d='${d}'/>` : '';
+  };
+  const w = rows[0]!.length;
+  const svg = `<svg xmlns='http://www.w3.org/2000/svg' width='${w}' height='${rows.length}' viewBox='0 0 ${w} ${rows.length}' shape-rendering='crispEdges'>${runs('o', 'black')}${runs('#', 'white')}</svg>`;
+  return `url("data:image/svg+xml,${encodeURIComponent(svg)}") 0 0, default`;
+}
 
 /** Selection tool: black arrowhead with a white edge. */
-export const SELECT_CURSOR = pointerSvg(pointerLayer('white', 2.4, 'white') + `<g fill='black'>${POINTER}</g>`);
+export const SELECT_CURSOR = pixelCursor(SELECT_PIXELS);
 
 /**
- * Direct Selection tool: white arrowhead with a black edge (and a thin white one outside, to read on dark artwork). It is also
- * the arrow of the Selection tool while the pointer of a dragged object is over an anchor of another object, so releasing
- * leaves the grabbed point exactly there (Illustrator's "Snap to Point").
+ * Direct Selection tool: white arrowhead with a black ring. It is also the arrow of the Selection tool while the pointer of
+ * a dragged object is over an anchor of another object, so releasing leaves the grabbed point exactly there (Illustrator's
+ * "Snap to Point").
  */
-export const DIRECT_CURSOR = pointerSvg(pointerLayer('white', 3.6, 'white') + pointerLayer('black', 1.4, 'white'));
+export const DIRECT_CURSOR = pixelCursor(DIRECT_PIXELS);
 export const ANCHOR_SNAP_CURSOR = DIRECT_CURSOR;
 
-/** The white arrow with a small square: Direct Selection over an anchor (or about to land on one). */
-export const DIRECT_ANCHOR_CURSOR = pointerSvg(
-  pointerLayer('white', 3.6, 'white') + pointerLayer('black', 1.4, 'white') + "<rect x='16.5' y='17.5' width='5.5' height='5.5' fill='black' stroke='white' stroke-width='1.2'/>",
-);
+/** The white arrowhead with a small square: Direct Selection over an anchor (or about to land on one). */
+export const DIRECT_ANCHOR_CURSOR = pixelCursor(stamp(DIRECT_PIXELS, ['#####', '#ooo#', '#ooo#', '#ooo#', '#####'], { x: 11, y: 14 }, 17, 19));
 
 export type PenBadge = 'new' | 'continue' | 'close' | 'add' | 'delete' | 'convert' | 'none';
 
