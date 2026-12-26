@@ -286,7 +286,7 @@ export function createDirectSelectionTool(id: 'tool-direct-select' | 'tool-group
       picked.every((f) => selectedAnchorIndices(selection, f.path.id).length >= f.path.anchors.length) &&
       owners.every((id) => pathsOfNodes(fresh, [id]).length === picked.filter((f) => f.owner.id === id).length);
     const copyOf = allPicked ? { ids: selectedTopLevel(host), selection } : undefined;
-    state = { kind: 'drag', doc: press.doc, action: relocatedAction, key, originals, ids: [], bounds: null, applied: { x: 0, y: 0 }, snapPoints: collectSnapPoints(host, relocatedAction, originals, selection), snapSegments: collectSnapSegments(host, relocatedAction, originals, selection), wholes, copyOf };
+    state = { kind: 'drag', doc: press.doc, action: relocatedAction, key, originals, ids: [], bounds: null, applied: { x: 0, y: 0 }, snapPoints: collectSnapPoints(host, relocatedAction, originals, selection, owners), snapSegments: collectSnapSegments(host, relocatedAction, originals, selection), wholes, copyOf };
     drag(event, host, state);
   }
 
@@ -294,11 +294,12 @@ export function createDirectSelectionTool(id: 'tool-direct-select' | 'tool-group
    * With smart guides on, the anchors a dragged anchor or handle can align to: those of the other objects and the ones of
    * the edited paths that are not moving (computed once per drag, the originals do not change while it lasts).
    */
-  function collectSnapPoints(host: ToolHost, action: Action, originals: Map<string, { frame: PathFrame; anchors: Anchor[] }>, selection: Selection): Vec2[] | null {
+  function collectSnapPoints(host: ToolHost, action: Action, originals: Map<string, { frame: PathFrame; anchors: Anchor[] }>, selection: Selection, moving: Iterable<string> = []): Vec2[] | null {
     const { space } = host;
     if (!space || action.type === 'segment' || action.type === 'object') return null;
+    // `moving` also holds the live shapes dragged whole: they are not in `originals`, and their old corners must not attract them.
     const owners = new Set([...originals.values()].map((o) => o.frame.owner.id));
-    const points = objectAnchorPoints(space, owners);
+    const points = objectAnchorPoints(space, new Set([...owners, ...moving]));
     // The other sub-paths of an edited compound path: its owner is left out above, but their anchors stay put.
     const seen = new Set<string>();
     for (const { frame } of originals.values()) {

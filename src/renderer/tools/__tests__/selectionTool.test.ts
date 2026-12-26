@@ -817,3 +817,29 @@ describe('Selection tool · cursor while dragging a clipped tile', () => {
     tool.onPointerUp(ev(230, 150), t.host);
   });
 });
+
+describe('Selection tool · Ctrl let go in the middle of a drag by an anchor', () => {
+  const key = (k: string) => ({ key: k, shiftKey: false, altKey: false, ctrlKey: k === 'Control', metaKey: false });
+
+  it('the arrow goes back to the Selection one (white only on an anchor) and the object keeps moving from the anchor it was taken by', () => {
+    const { t, tool } = setup();
+    const a = t.rect(0, 0, 100, 100);
+    t.path([cornerAnchor({ x: 300, y: 300 }), cornerAnchor({ x: 400, y: 300 }), cornerAnchor({ x: 400, y: 400 })]);
+    click(tool, t, 50, 50);
+    tool.onKeyDown?.(key('Control'), t.host);
+    tool.onPointerDown(ev(0, 0, { ctrlKey: true }), t.host); // taken by its corner
+    tool.onPointerMove(ev(100, 100, { ctrlKey: true }), t.host);
+    expect(tool.cursor(false)).not.toBe(SELECT_CURSOR); // Ctrl held: Direct Selection arrow
+    tool.onKeyUp?.('Control', t.host);
+    expect(tool.cursor(false)).toBe(SELECT_CURSOR);
+    tool.onPointerMove(ev(200, 220), t.host);
+    expect(tool.cursor(false)).toBe(SELECT_CURSOR);
+    expect(nodeX(t, a.id)).toBe(200); // still carried by the corner it was taken by
+    tool.onPointerMove(ev(301, 299), t.host); // the grabbed corner is over an anchor of the other path
+    expect(tool.cursor(false)).toBe(ANCHOR_SNAP_CURSOR);
+    tool.onPointerUp(ev(301, 299), t.host);
+    expect(nodeX(t, a.id)).toBe(300);
+    expect(nodeY(t, a.id)).toBe(300);
+    expect(tool.cursor(false)).toBe(SELECT_CURSOR);
+  });
+});

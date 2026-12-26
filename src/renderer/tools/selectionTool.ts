@@ -45,7 +45,7 @@ import {
 } from './boxGeometry';
 import { boxOf, currentSelection, dragged, selectedTopLevel, snapDelta, snapDraggedEdges, stepBetween } from './shared';
 import type { CanvasPointerEvent, Tool, ToolHost, ToolKeyEvent } from './types';
-import { ANCHOR_SNAP_CURSOR, ROTATE_CURSOR, SELECT_CURSOR } from './cursors';
+import { ANCHOR_SNAP_CURSOR, DIRECT_ANCHOR_CURSOR, ROTATE_CURSOR, SELECT_CURSOR } from './cursors';
 import { createWidgetDrag } from './widgetDrag';
 import { drawLinkedImageMarks } from './linkedImageMark';
 import { createDirectSelectionTool } from './directSelectionTool';
@@ -335,7 +335,13 @@ export function createSelectionTool(id: ToolId = 'tool-select'): Tool {
 
   return {
     id,
-    cursor: (altKey) => (asDirect() ? (forwarded ?? direct).cursor(altKey) : state.kind === 'move' ? (anchorSnapped ? ANCHOR_SNAP_CURSOR : SELECT_CURSOR) : state.kind === 'rotate' ? ROTATE_CURSOR : state.kind === 'scale' ? cursorForTurnedHandle(state.handle, state.box.theta) : hoverCursor === 'default' ? SELECT_CURSOR : hoverCursor),
+    cursor: (altKey) =>
+      forwarded && !ctrlHeld
+        ? // Ctrl let go mid-drag: back to the Selection arrow (white only while the grabbed point is on an anchor), the drag goes on.
+          forwarded.cursor(altKey) === DIRECT_ANCHOR_CURSOR
+          ? ANCHOR_SNAP_CURSOR
+          : SELECT_CURSOR
+        : (asDirect() ? (forwarded ?? direct).cursor(altKey) : state.kind === 'move' ? (anchorSnapped ? ANCHOR_SNAP_CURSOR : SELECT_CURSOR) : state.kind === 'rotate' ? ROTATE_CURSOR : state.kind === 'scale' ? cursorForTurnedHandle(state.handle, state.box.theta) : hoverCursor === 'default' ? SELECT_CURSOR : hoverCursor),
 
     onPointerDown(event, host) {
       const { session, space } = host;

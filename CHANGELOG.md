@@ -1,6 +1,8 @@
 # Changelog
 
 ## Sin publicar
+- **Selección**: si sueltas Ctrl a mitad de un arrastre por un nodo, el cursor vuelve a la flecha de Selección (blanca solo cuando el punto agarrado está sobre un nodo) y el objeto sigue moviéndose desde ese nodo.
+- **Ajustar a punto**: las formas vivas (rectángulo, elipse…) arrastradas por un nodo ya no se ajustan a sus propias esquinas de origen.
 - **Cursores**: Selección usa la flecha negra con borde blanco y Selección directa la flecha blanca con borde negro, como en Illustrator. Sobre un nodo (o al ajustarse a uno arrastrando) se usa la flecha blanca; en Selección directa, con un cuadradito.
 - **Ajustar a punto en Selección directa** (y en Ctrl desde Selección): al arrastrar un nodo, o un objeto agarrándolo por un nodo, el cursor se vuelve blanco sobre un nodo de otro objeto y el nodo queda exactamente allí, aunque las guías inteligentes estén desactivadas (con ellas activas se sigue mostrando la etiqueta «ancla»).
 - **Ajustar a punto**: los nodos de las máscaras de recorte (por ejemplo la esquina de cada baldosa) también atraen al objeto que se arrastra; antes solo contaban los objetos normales.
