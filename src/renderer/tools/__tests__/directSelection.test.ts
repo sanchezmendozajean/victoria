@@ -742,6 +742,13 @@ describe('Direct Selection · clipping groups', () => {
     expect(rects(tool, t)).toHaveLength(4);
   });
 
+  it('keeps them hidden when every anchor is picked (the select-all of the Ctrl mode of the Selection tool)', () => {
+    const { t, tool } = setup();
+    const { clip, mask, content } = clipped(t);
+    t.session.select(withAnchors(selectOnly(t.space().id, [clip.id]), { [mask.id]: [0, 1, 2, 3], [content.id]: [0, 1, 2] }));
+    expect(rects(tool, t)).toHaveLength(4);
+  });
+
   it('draws them while the pointer is over the object, and hides them again when it leaves', () => {
     const { t, tool } = setup();
     clipped(t);

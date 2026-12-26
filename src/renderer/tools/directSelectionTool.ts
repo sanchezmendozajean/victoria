@@ -143,14 +143,19 @@ export function createDirectSelectionTool(id: 'tool-direct-select' | 'tool-group
   /** The object under the pointer whose anchors are shown although it sits inside a clipping mask (see maskedPathIds). */
   let revealed: string | null = null;
 
-  /** The selected paths whose anchors are drawn and can be picked: the contents of a clipping mask only when revealed or already picked. */
+  /** The selected paths whose anchors are drawn and can be picked: the contents of a clipping mask only when revealed or partly picked. */
   function shownFrames(host: ToolHost): PathFrame[] {
     const selection = currentSelection(host);
     const frames = selectedFrames(host);
     if (!selection) return frames;
     const masked = maskedPathIds(host, selection);
     if (masked.size === 0) return frames;
-    return frames.filter((f) => !masked.has(f.path.id) || f.owner.id === revealed || selectedAnchorIndices(selection, f.path.id).length > 0);
+    // A few picked anchors stay visible (the user picked them); every anchor picked is the "select all" of entering the mode, not a choice.
+    const partlyPicked = (f: PathFrame) => {
+      const n = selectedAnchorIndices(selection, f.path.id).length;
+      return n > 0 && n < f.path.anchors.length;
+    };
+    return frames.filter((f) => !masked.has(f.path.id) || f.owner.id === revealed || partlyPicked(f));
   }
 
   function hitHandle(host: ToolHost, p: Vec2) {
