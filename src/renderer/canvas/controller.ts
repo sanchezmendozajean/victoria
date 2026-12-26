@@ -2,6 +2,7 @@ import {
   addGuide,
   fitRect,
   editWarpedText,
+  exposedRects,
   frameOf,
   plainText,
   selectOnly,
@@ -42,7 +43,7 @@ import type { ShapeToolKind } from '../tools/shapeDrag';
 import type { CanvasPointerEvent, DialogSpec, Tool, ToolHost, TransformKind } from '../tools/types';
 import { askText } from '../app/TextPrompt';
 import { t } from '../i18n';
-import { renderContent } from './contentRenderer';
+import { renderContent, type RenderOptions } from './contentRenderer';
 import { renderOverlay, type HoverTarget } from './overlayRenderer';
 import { renderRuler, RULER_SIZE } from './rulerRenderer';
 import { readCanvasTheme, type CanvasTheme } from './theme';
@@ -118,6 +119,8 @@ const HOVER_PICK_PX = 4;
 /** Above this average content render time (ms), pan and zoom reuse the last bitmap while the gesture lasts. */
 const FAST_PATH_MS = 8;
 const REFINE_DELAY_MS = 110;
+/** Past this share of the canvas left uncovered by the moved bitmap, a full repaint is cheaper. */
+const MAX_EXPOSED = 0.35;
 const COMMIT_VIEW_MS = 300;
 const WHEEL_ZOOM_SENSITIVITY = 0.0022;
 const CLICK_MS = 400;
@@ -669,21 +672,7 @@ export class CanvasController implements ToolHost, CanvasApi {
       return;
     }
 
-    // Heavy documents: while panning/zooming, move the last bitmap instead of repainting every frame.
-    const viewOnly = this.contentFromViewOnly;
-    this.contentFromViewOnly = false;
-    if (viewOnly && this.renderMs > FAST_PATH_MS && this.lastRenderedView) {
-      this.paintFromSnapshot(ctx);
-      window.clearTimeout(this.refineTimer);
-      this.refineTimer = window.setTimeout(() => {
-        this.snapshot = null;
-        this.invalidate('content');
-      }, REFINE_DELAY_MS);
-      return;
-    }
-
-    const start = performance.now();
-    renderContent(ctx, {
+    const options: RenderOptions = {
       space,
       resources: input.session.document.resources,
       view: this.viewValue,
@@ -699,13 +688,44 @@ export class CanvasController implements ToolHost, CanvasApi {
       isolatedId: input.isolation,
       images: input.session.images,
       onImageReady: () => this.invalidate('content'),
-    });
+    };
+
+    // Heavy documents: while panning/zooming, move the last bitmap and paint only what it leaves uncovered.
+    const viewOnly = this.contentFromViewOnly;
+    this.contentFromViewOnly = false;
+    if (viewOnly && this.renderMs > FAST_PATH_MS && this.lastRenderedView) {
+      const exposed = exposedRects(this.lastRenderedView, this.viewValue, this.width, this.height, this.dpr);
+      const area = exposed.reduce((sum, r) => sum + (r.maxX - r.minX) * (r.maxY - r.minY), 0);
+      if (area <= MAX_EXPOSED * this.width * this.height) {
+        this.paintFromSnapshot(ctx);
+        for (const region of exposed) this.paintRegion(ctx, options, region);
+        window.clearTimeout(this.refineTimer);
+        this.refineTimer = window.setTimeout(() => {
+          this.snapshot = null;
+          this.invalidate('content');
+        }, REFINE_DELAY_MS);
+        return;
+      }
+    }
+
+    const start = performance.now();
+    renderContent(ctx, options);
     this.renderMs = this.renderMs === 0 ? performance.now() - start : this.renderMs * 0.6 + (performance.now() - start) * 0.4;
     // Diagnostics (read by the performance test): cost of the last full repaint and of the smoothed average.
     this.el.content.dataset.renderMs = (performance.now() - start).toFixed(2);
     this.el.content.dataset.renderAvgMs = this.renderMs.toFixed(2);
     this.lastRenderedView = this.viewValue;
     this.snapshot = null;
+  }
+
+  private paintRegion(ctx: CanvasRenderingContext2D, options: RenderOptions, region: Rect): void {
+    ctx.save();
+    ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
+    ctx.beginPath();
+    ctx.rect(region.minX, region.minY, region.maxX - region.minX, region.maxY - region.minY);
+    ctx.clip();
+    renderContent(ctx, { ...options, region });
+    ctx.restore();
   }
 
   private paintFromSnapshot(ctx: CanvasRenderingContext2D): void {

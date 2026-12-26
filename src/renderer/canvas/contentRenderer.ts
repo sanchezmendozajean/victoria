@@ -70,6 +70,8 @@ export interface RenderOptions {
   background?: string;
   /** Called when an image finishes decoding, so the caller repaints. */
   onImageReady?: () => void;
+  /** CSS px: only this part is being repainted (the caller clips to it), so the artwork outside it is skipped. */
+  region?: Rect;
 }
 
 const BLEND: Record<BlendMode, GlobalCompositeOperation> = {
@@ -777,8 +779,13 @@ function drawArtwork(ctx: CanvasRenderingContext2D, o: RenderOptions, view: View
   const frame = o.isolatedId ? frameOf(o.space, o.isolatedId) : null;
   const isolation = frame ? { id: o.isolatedId as string, chain: new Set([...frame.ancestors.map((n) => n.id), o.isolatedId as string]) } : null;
   const env: Env = { ctx, resources: o.resources, outline: o.outline, dpr, strokeScale: dpr * view.zoom, isolation, images: o.images, onImageReady: o.onImageReady };
+  // `region` is in the screen's pixels, so it does not apply to the offscreen raster of the pixel preview.
+  const region = view === o.view ? o.region : undefined;
+  const cull = region
+    ? visibleRect({ ...view, panX: view.panX - region.minX, panY: view.panY - region.minY }, region.maxX - region.minX, region.maxY - region.minY)
+    : visibleRect(view, width, height);
   for (const layer of o.space.layers) {
-    if (layer.visible) drawChildren(env, layer.children, visibleRect(view, width, height), layer, 1, false);
+    if (layer.visible) drawChildren(env, layer.children, cull, layer, 1, false);
   }
   ctx.restore();
 }

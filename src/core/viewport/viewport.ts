@@ -28,6 +28,31 @@ export function visibleRect(v: Viewport, width: number, height: number): Rect {
   return { minX: a.x, minY: a.y, maxX: b.x, maxY: b.y };
 }
 
+/**
+ * The parts of a `width × height` window that a picture painted for `from` leaves uncovered once it is
+ * moved and scaled to match `to`. In CSS px, snapped outwards to whole device pixels; corners may overlap.
+ */
+export function exposedRects(from: Viewport, to: Viewport, width: number, height: number, dpr: number): Rect[] {
+  const s = to.zoom / from.zoom;
+  const x = (to.panX - from.panX * s) * dpr;
+  const y = (to.panY - from.panY * s) * dpr;
+  const w = Math.round(width * dpr);
+  const h = Math.round(height * dpr);
+  const left = Math.min(w, Math.ceil(x));
+  const top = Math.min(h, Math.ceil(y));
+  const right = Math.max(0, Math.floor(x + w * s));
+  const bottom = Math.max(0, Math.floor(y + h * s));
+  const out: Rect[] = [];
+  const add = (minX: number, minY: number, maxX: number, maxY: number) => {
+    if (maxX > minX && maxY > minY) out.push({ minX: minX / dpr, minY: minY / dpr, maxX: maxX / dpr, maxY: maxY / dpr });
+  };
+  add(0, 0, left, h);
+  add(right, 0, w, h);
+  add(0, 0, w, top);
+  add(0, bottom, w, h);
+  return out;
+}
+
 export const panBy = (v: Viewport, dx: number, dy: number): Viewport => ({ ...v, panX: v.panX + dx, panY: v.panY + dy });
 
 /** Zooms keeping the document point under `anchor` (screen px) where it is: zoom at the cursor. */

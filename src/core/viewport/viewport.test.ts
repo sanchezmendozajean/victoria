@@ -13,6 +13,7 @@ import {
   visibleRect,
   zoomAt,
   zoomToScreenRect,
+  exposedRects,
 } from './viewport';
 
 const view = { zoom: 2, panX: 100, panY: 50 };
@@ -109,5 +110,24 @@ describe('colour', () => {
     expect(colorToCss({ model: 'rgb', values: [255, 0, 0] })).toBe('rgb(255,0,0)');
     expect(colorToCss({ model: 'rgb', values: [255, 0, 0], alpha: 0.5 })).toBe('rgba(255,0,0,0.5)');
     expect(colorToCss({ model: 'rgb', values: [255, 0, 0] }, 0.25)).toBe('rgba(255,0,0,0.25)');
+  });
+});
+
+describe('exposedRects', () => {
+  const from = { zoom: 1, panX: 0, panY: 0 };
+
+  it('is empty when the old picture still covers the window', () => {
+    expect(exposedRects(from, from, 800, 600, 1)).toEqual([]);
+    expect(exposedRects(from, { zoom: 2, panX: -400, panY: -300 }, 800, 600, 1)).toEqual([]);
+  });
+
+  it('gives the strip uncovered by a pan', () => {
+    expect(exposedRects(from, { zoom: 1, panX: -160, panY: 0 }, 800, 600, 1)).toEqual([{ minX: 640, minY: 0, maxX: 800, maxY: 600 }]);
+    expect(exposedRects(from, { zoom: 1, panX: 0, panY: 40 }, 800, 600, 2)).toEqual([{ minX: 0, minY: 0, maxX: 800, maxY: 40 }]);
+  });
+
+  it('gives a frame when zooming out, and the whole window when the picture leaves it', () => {
+    expect(exposedRects(from, { zoom: 0.5, panX: 200, panY: 150 }, 800, 600, 1)).toHaveLength(4);
+    expect(exposedRects(from, { zoom: 1, panX: 900, panY: 0 }, 800, 600, 1)).toEqual([{ minX: 0, minY: 0, maxX: 800, maxY: 600 }]);
   });
 });
