@@ -1,16 +1,13 @@
 # Changelog
 
-## Sin publicar
-- **Selección**: si sueltas Ctrl a mitad de un arrastre por un nodo, el cursor vuelve a la flecha de Selección (blanca solo cuando el punto agarrado está sobre un nodo) y el objeto sigue moviéndose desde ese nodo.
-- **Ajustar a punto**: las formas vivas (rectángulo, elipse…) arrastradas por un nodo ya no se ajustan a sus propias esquinas de origen.
-- **Cursores**: Selección usa la flecha negra con borde blanco y Selección directa la flecha blanca con borde negro, como en Illustrator. Sobre un nodo (o al ajustarse a uno arrastrando) se usa la flecha blanca; en Selección directa, con un cuadradito.
-- **Ajustar a punto en Selección directa** (y en Ctrl desde Selección): al arrastrar un nodo, o un objeto agarrándolo por un nodo, el cursor se vuelve blanco sobre un nodo de otro objeto y el nodo queda exactamente allí, aunque las guías inteligentes estén desactivadas (con ellas activas se sigue mostrando la etiqueta «ancla»).
-- **Ajustar a punto**: los nodos de las máscaras de recorte (por ejemplo la esquina de cada baldosa) también atraen al objeto que se arrastra; antes solo contaban los objetos normales.
-- **Selección**: al arrastrar un objeto, si el cursor pasa sobre un nodo de otro objeto el cursor se vuelve una flecha blanca y, al soltar, el punto agarrado queda exactamente en ese nodo (Ajustar a punto de Illustrator). Funciona también con las guías inteligentes desactivadas; Mayús lo desactiva.
-- **Selección directa**: Alt + arrastrar (también con Ctrl desde Selección) un grupo de recorte con todos los nodos elegidos duplica el grupo. Antes clonaba cada trazado de su interior: las copias quedaban bajo la máscara, recortadas e invisibles, pero seleccionadas.
-- **Selección directa**: arrastrar un objeto agarrándolo por un nodo cuando todos sus nodos están elegidos (por ejemplo con Ctrl desde la herramienta Selección) lo traslada con una sola transformación en vez de reescribir los nodos de cada trazado en cada movimiento. Mucho más fluido en patrones grandes.
-- **Selección directa**: con un grupo de recorte seleccionado solo se dibujan los nodos de la máscara; los de su contenido aparecen al pasar el cursor por el objeto (como en Illustrator). Mover nodos en patrones recortados con miles de puntos ya no se ralentiza.
+## 1.2.3 — Impresión sin costuras, ajuste a punto y cursores de Illustrator
 - **Imprimir (Windows)**: la impresión directa envía a la impresora el mismo PDF que escribe Exportar (con SumatraPDF, vía `pdf-to-printer`), no el que Chromium hace desde el SVG. Antes, dos formas que se tocaban mostraban una línea clara en la costura.
+- **Ajustar a punto**: al arrastrar un objeto con Selección, o un nodo (o un objeto agarrado por un nodo, como con Ctrl) con Selección directa, el cursor se vuelve blanco sobre un nodo de otro objeto y el punto agarrado queda exactamente allí, aunque las guías inteligentes estén desactivadas (con ellas activas se sigue mostrando la etiqueta «ancla»). Mayús lo desactiva. También cuentan los nodos de las máscaras de recorte, y un objeto nunca se ajusta a sus propias esquinas de origen.
+- **Cursores**: Selección usa la punta de flecha negra con borde blanco y Selección directa la blanca con borde negro, copiadas píxel a píxel de las de Illustrator. En Selección directa, sobre un nodo lleva un cuadradito.
+- **Selección**: si sueltas Ctrl a mitad de un arrastre por un nodo, el cursor vuelve a la flecha de Selección y el objeto sigue moviéndose desde ese nodo.
+- **Selección directa**: con un grupo de recorte seleccionado solo se dibujan los nodos de la máscara; los del contenido aparecen al pasar el cursor por el objeto (como en Illustrator).
+- **Rendimiento**: arrastrar un objeto agarrándolo por un nodo, cuando todos sus nodos están elegidos, lo traslada con una sola transformación en vez de reescribir los nodos de cada trazado en cada movimiento. Mucho más fluido en patrones grandes.
+- **Copiar con Alt**: Alt + arrastrar un grupo de recorte con todos los nodos elegidos duplica el grupo. Antes clonaba cada trazado de su interior: las copias quedaban bajo la máscara, recortadas e invisibles, pero seleccionadas.
 
 ## 1.2.2 — Restablecer cuadro delimitador en el clic derecho
 - **Menú contextual**: el clic derecho sobre el lienzo incluye **Restablecer cuadro delimitador**, con el mismo comportamiento que Objeto › Transformar.
