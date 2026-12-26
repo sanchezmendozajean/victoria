@@ -1,6 +1,7 @@
 # Changelog
 
 ## Sin publicar
+- **Selección directa**: arrastrar un objeto agarrándolo por un nodo cuando todos sus nodos están elegidos (por ejemplo con Ctrl desde la herramienta Selección) lo traslada con una sola transformación en vez de reescribir los nodos de cada trazado en cada movimiento. Mucho más fluido en patrones grandes.
 - **Selección directa**: con un grupo de recorte seleccionado solo se dibujan los nodos de la máscara; los de su contenido aparecen al pasar el cursor por el objeto (como en Illustrator). Mover nodos en patrones recortados con miles de puntos ya no se ralentiza.
 - **Imprimir (Windows)**: la impresión directa envía a la impresora el mismo PDF que escribe Exportar (con SumatraPDF, vía `pdf-to-printer`), no el que Chromium hace desde el SVG. Antes, dos formas que se tocaban mostraban una línea clara en la costura.
 

@@ -450,6 +450,15 @@ export function createDirectSelectionTool(id: 'tool-direct-select' | 'tool-group
           return;
         }
       }
+      // Every anchor of the dragged objects is picked: this is "grab the object by an anchor", so the objects are translated (one
+      // transform each) instead of rewriting the anchors of every path on every move, which crawls on big patterns.
+      if (s.copyOf) {
+        const step = { x: d.x - s.applied.x, y: d.y - s.applied.y };
+        if (step.x !== 0 || step.y !== 0) session.run(transformNodes(space.id, s.copyOf.ids, translation(step.x, step.y), s.key));
+        s.applied = d;
+        s.moved = true;
+        return;
+      }
       const selection = currentSelection(host) ?? emptySelection(space.id);
       const commands: Command[] = [];
       for (const [pathId, { frame, anchors }] of s.originals) {

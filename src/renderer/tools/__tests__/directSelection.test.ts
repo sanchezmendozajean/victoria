@@ -14,6 +14,12 @@ const smooth = (x: number, y: number, inn: [number, number], out: [number, numbe
 
 const setup = (init?: Parameters<typeof createTestHost>[0]) => ({ t: createTestHost(init), tool: createDirectSelectionTool() });
 const anchorsOf = (t: TestHost, id: string): Anchor[] => pathFrameOf(t.space(), id)!.path.anchors;
+/** Where anchor `index` of a path lands on the page. */
+const worldAnchor = (t: TestHost, id: string, index = 0) => {
+  const f = pathFrameOf(t.space(), id)!;
+  const p = f.path.anchors[index]!.p;
+  return { x: f.world[0] * p.x + f.world[2] * p.y + f.world[4], y: f.world[1] * p.x + f.world[3] * p.y + f.world[5] };
+};
 const picked = (t: TestHost, id: string): number[] => t.session.selection.anchors?.[id] ?? [];
 const flush = async () => {
   for (let i = 0; i < 6; i++) await Promise.resolve();
@@ -110,10 +116,10 @@ describe('Direct Selection · moving anchors', () => {
     tool.onPointerMove(ev(10, 10), t.host);
     tool.onPointerMove(ev(30, 40), t.host);
     expect(count()).toBe(1);
-    expect(anchorsOf(t, a.id)[0]!.p).toEqual({ x: 30, y: 40 });
+    expect(worldAnchor(t, a.id)).toEqual({ x: 30, y: 40 });
     tool.onPointerMove(ev(30, 40, { altKey: true }), t.host); // Alt pressed mid-drag
     expect(count()).toBe(2);
-    expect(anchorsOf(t, a.id)[0]!.p).toEqual({ x: 0, y: 0 }); // the original is back
+    expect(worldAnchor(t, a.id)).toEqual({ x: 0, y: 0 }); // the original is back
     const copy = selectedIds(t)[0]!;
     expect(copy).not.toBe(a.id);
     // The copy moves through its transform (where its first anchor lands on the page is what counts).
@@ -128,7 +134,7 @@ describe('Direct Selection · moving anchors', () => {
     expect(anchorsOf(t, a.id)[0]!.p).toEqual({ x: 0, y: 0 });
     tool.onPointerMove(ev(50, 60, { altKey: false }), t.host); // Alt released: no copy, the original moves
     expect(count()).toBe(1);
-    expect(anchorsOf(t, a.id)[0]!.p).toEqual({ x: 50, y: 60 });
+    expect(worldAnchor(t, a.id)).toEqual({ x: 50, y: 60 });
     tool.onPointerUp(ev(50, 60), t.host);
   });
 
@@ -441,7 +447,7 @@ describe('Direct Selection · live shapes (convert on edit)', () => {
     expect(kids.map((k) => k.type)).toEqual(['shape', 'shape', 'path']);
     expect(kids[0]!.transform.slice(4)).toEqual([30, 40]);
     expect(kids[1]!.transform.slice(4)).toEqual([230, 40]);
-    expect((kids[2] as PathNode).anchors.map((a) => a.p)).toEqual([{ x: 30, y: 240 }, { x: 130, y: 240 }]);
+    expect([worldAnchor(t, kids[2]!.id, 0), worldAnchor(t, kids[2]!.id, 1)]).toEqual([{ x: 30, y: 240 }, { x: 130, y: 240 }]);
     expect(t.session.historyLength).toBe(before + 1);
     t.session.undo();
     expect((t.space().layers[0]!.children[0] as Node).transform.slice(4)).toEqual([0, 0]);
@@ -722,6 +728,23 @@ describe('Direct Selection · snapping to the outline of other objects', () => {
     pick(off.tool, off.t, 600, 500);
     drag(off.tool, off.t, { x: 600, y: 500 }, { x: 700, y: 914.5 });
     expect(anchorsOf(off.t, p2.id)[1]!.p).toEqual({ x: 700, y: 914.5 });
+  });
+});
+
+describe('Direct Selection · dragging a whole object by one of its anchors', () => {
+  it('moves it with its transform, without rewriting the anchors of its paths', () => {
+    const { t, tool } = setup();
+    const a = square(t, 0, 0, 100);
+    click(tool, t, 50, 50);
+    t.session.select(withAnchors(t.session.selection, { [a.id]: [0, 1, 2, 3] })); // every anchor picked, as Ctrl does in the Selection tool
+    const before = t.session.historyLength;
+    tool.onPointerDown(ev(0, 0), t.host);
+    tool.onPointerMove(ev(10, 10), t.host);
+    tool.onPointerMove(ev(30, 40), t.host);
+    tool.onPointerUp(ev(30, 40), t.host);
+    expect(worldAnchor(t, a.id)).toEqual({ x: 30, y: 40 });
+    expect(anchorsOf(t, a.id)[0]!.p).toEqual({ x: 0, y: 0 });
+    expect(t.session.historyLength).toBe(before + 1);
   });
 });
 
