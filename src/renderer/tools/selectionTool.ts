@@ -17,6 +17,7 @@ import {
   translation,
   rotation,
   multiply,
+  objectAnchorPoints,
   pathsOfNodes,
   withAnchors,
   hasAnchorSelection,
@@ -44,7 +45,7 @@ import {
 } from './boxGeometry';
 import { boxOf, currentSelection, dragged, selectedTopLevel, snapDelta, snapDraggedEdges, stepBetween } from './shared';
 import type { CanvasPointerEvent, Tool, ToolHost, ToolKeyEvent } from './types';
-import { ROTATE_CURSOR } from './cursors';
+import { ANCHOR_SNAP_CURSOR, ROTATE_CURSOR } from './cursors';
 import { createWidgetDrag } from './widgetDrag';
 import { drawLinkedImageMarks } from './linkedImageMark';
 import { createDirectSelectionTool } from './directSelectionTool';
@@ -56,7 +57,7 @@ import { isolatedCompound, pickedSubPaths, subPathAt, subPathSelection, subPaths
 type State =
   | { kind: 'idle' }
   | { kind: 'press'; screen: Vec2; doc: Vec2; target: Node | null; wasSelected: boolean; shift: boolean; alt: boolean }
-  | { kind: 'move'; doc: Vec2; ids: string[]; bounds: Rect; key: string; applied: Vec2; originals: string[]; duplicated: boolean }
+  | { kind: 'move'; doc: Vec2; ids: string[]; bounds: Rect; key: string; applied: Vec2; originals: string[]; duplicated: boolean; /** Anchors of the other objects, read on the first move. */ anchorPoints?: Vec2[] }
   | { kind: 'scale'; handle: HandleId; box: OrientedBox; start: Vec2; ids: string[]; key: string; applied: Matrix }
   | { kind: 'rotate'; center: Vec2; start: Vec2; ids: string[]; key: string; applied: Matrix; angle: number; baseTheta: number }
   | { kind: 'marquee'; screen: Vec2; doc: Vec2; current: Vec2; shift: boolean };
@@ -72,6 +73,8 @@ export function createSelectionTool(id: ToolId = 'tool-select'): Tool {
   const direct = createDirectSelectionTool();
   let forwarded: Tool | null = null;
   let ctrlHeld = false;
+  /** The pointer of a dragged object is on an anchor of another object (the cursor turns white). */
+  let anchorSnapped = false;
   const ctrlDown = (e: { ctrlKey: boolean; metaKey: boolean }) => e.ctrlKey || e.metaKey;
   const asDirect = () => forwarded !== null || (ctrlHeld && state.kind === 'idle');
   /** Entering the Direct Selection mode with objects selected: every anchor of them starts selected. */
@@ -143,6 +146,7 @@ export function createSelectionTool(id: ToolId = 'tool-select'): Tool {
       state = { kind: 'idle' };
       return;
     }
+    anchorSnapped = false;
     state = { kind: 'move', doc: press.doc, ids, bounds, key: host.gestureKey(), applied: { x: 0, y: 0 }, originals: ids, duplicated: false };
   }
 
@@ -164,7 +168,24 @@ export function createSelectionTool(id: ToolId = 'tool-select'): Tool {
     if (!space) return;
     let delta: Vec2 = { x: event.doc.x - s.doc.x, y: event.doc.y - s.doc.y };
     if (event.shiftKey) delta = constrainTo45(delta);
+    const rawDelta = delta;
     delta = snapDelta(host, s.bounds, delta, excluded(host, s.ids));
+    // Snap to Point (always on, smart guides or not): the point grabbed lands exactly on an anchor of another object when the
+    // pointer is over it, and the cursor turns white to say so. Shift (constrained angle) leaves it out.
+    anchorSnapped = false;
+    if (!event.shiftKey) {
+      s.anchorPoints ??= objectAnchorPoints(space, excluded(host, s.ids));
+      let best = host.pickTolerance;
+      for (const q of s.anchorPoints) {
+        const d = Math.hypot(q.x - (s.doc.x + rawDelta.x), q.y - (s.doc.y + rawDelta.y));
+        if (d <= best) {
+          best = d;
+          delta = { x: q.x - s.doc.x, y: q.y - s.doc.y };
+          anchorSnapped = true;
+        }
+      }
+      if (anchorSnapped) host.setSnapLines(null);
+    }
     const step = { x: delta.x - s.applied.x, y: delta.y - s.applied.y };
     if (step.x === 0 && step.y === 0 && s.duplicated === copy) return;
 
@@ -314,7 +335,7 @@ export function createSelectionTool(id: ToolId = 'tool-select'): Tool {
 
   return {
     id,
-    cursor: (altKey) => (asDirect() ? (forwarded ?? direct).cursor(altKey) : state.kind === 'move' ? 'move' : state.kind === 'rotate' ? ROTATE_CURSOR : state.kind === 'scale' ? cursorForTurnedHandle(state.handle, state.box.theta) : hoverCursor),
+    cursor: (altKey) => (asDirect() ? (forwarded ?? direct).cursor(altKey) : state.kind === 'move' ? (anchorSnapped ? ANCHOR_SNAP_CURSOR : 'move') : state.kind === 'rotate' ? ROTATE_CURSOR : state.kind === 'scale' ? cursorForTurnedHandle(state.handle, state.box.theta) : hoverCursor),
 
     onPointerDown(event, host) {
       const { session, space } = host;

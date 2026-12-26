@@ -742,3 +742,36 @@ describe('Selection tool · Enter', () => {
     expect(t.host.openTransformDialog).toHaveBeenCalledWith('move', null);
   });
 });
+
+describe('Selection tool · snap to point while dragging an object', () => {
+  const squareAt = (t: ReturnType<typeof createTestHost>, x: number, y: number) => t.path([cornerAnchor({ x, y }), cornerAnchor({ x: x + 100, y }), cornerAnchor({ x: x + 100, y: y + 100 }), cornerAnchor({ x, y: y + 100 })]);
+
+  it('the grabbed point lands on an anchor of another object when the pointer is over it, even with smart guides off', () => {
+    const { t, tool } = setup(); // smart guides are off in the test host
+    const a = t.rect(0, 0);
+    squareAt(t, 300, 300);
+    click(tool, t, 50, 50);
+    tool.onPointerDown(ev(50, 50), t.host);
+    tool.onPointerMove(ev(200, 200), t.host);
+    expect(tool.cursor(false)).toBe('move');
+    tool.onPointerMove(ev(302, 299), t.host); // 2 px from the anchor (300, 300)
+    expect(tool.cursor(false)).not.toBe('move'); // the white arrow
+    tool.onPointerUp(ev(302, 299), t.host);
+    expect(nodeX(t, a.id)).toBe(250); // (50, 50) + 250 = (300, 300)
+    expect(nodeY(t, a.id)).toBe(250);
+  });
+
+  it('far from any anchor the object follows the pointer freely and the cursor is the plain one', () => {
+    const { t, tool } = setup();
+    const a = t.rect(0, 0);
+    squareAt(t, 300, 300);
+    click(tool, t, 50, 50);
+    tool.onPointerDown(ev(50, 50), t.host);
+    tool.onPointerMove(ev(200, 200), t.host);
+    tool.onPointerMove(ev(210, 190), t.host);
+    expect(tool.cursor(false)).toBe('move');
+    tool.onPointerUp(ev(210, 190), t.host);
+    expect(nodeX(t, a.id)).toBe(160);
+    expect(nodeY(t, a.id)).toBe(140);
+  });
+});

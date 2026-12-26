@@ -6,6 +6,17 @@ const ROTATE_SVG =
 
 export const ROTATE_CURSOR = `url("data:image/svg+xml,${encodeURIComponent(ROTATE_SVG)}") 12 12, crosshair`;
 
+/**
+ * Hollow (white) arrow: the pointer of a dragged object is over an anchor of another object, so releasing leaves the
+ * grabbed point exactly there (Illustrator's "Snap to Point"). Tip at the upper left.
+ */
+export const ANCHOR_SNAP_CURSOR = (() => {
+  const arrow = "<path d='M4 3l0 15 4-4 3 7 3-1.5-3-6.5 6 0z'/>";
+  const layer = (stroke: string, width: number, fill: string) => `<g stroke='${stroke}' stroke-width='${width}' fill='${fill}' stroke-linecap='round' stroke-linejoin='round'>${arrow}</g>`;
+  const svg = "<svg xmlns='http://www.w3.org/2000/svg' width='28' height='28' viewBox='0 0 28 28'>" + layer('black', 3.2, 'none') + layer('white', 1.4, 'white') + '</svg>';
+  return `url("data:image/svg+xml,${encodeURIComponent(svg)}") 4 3, default`;
+})();
+
 export type PenBadge = 'new' | 'continue' | 'close' | 'add' | 'delete' | 'convert' | 'none';
 
 const BADGES: Record<PenBadge, string> = {

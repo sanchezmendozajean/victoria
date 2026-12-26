@@ -1,6 +1,7 @@
 # Changelog
 
 ## Sin publicar
+- **Selección**: al arrastrar un objeto, si el cursor pasa sobre un nodo de otro objeto el cursor se vuelve una flecha blanca y, al soltar, el punto agarrado queda exactamente en ese nodo (Ajustar a punto de Illustrator). Funciona también con las guías inteligentes desactivadas; Mayús lo desactiva.
 - **Selección directa**: Alt + arrastrar (también con Ctrl desde Selección) un grupo de recorte con todos los nodos elegidos duplica el grupo. Antes clonaba cada trazado de su interior: las copias quedaban bajo la máscara, recortadas e invisibles, pero seleccionadas.
 - **Selección directa**: arrastrar un objeto agarrándolo por un nodo cuando todos sus nodos están elegidos (por ejemplo con Ctrl desde la herramienta Selección) lo traslada con una sola transformación en vez de reescribir los nodos de cada trazado en cada movimiento. Mucho más fluido en patrones grandes.
 - **Selección directa**: con un grupo de recorte seleccionado solo se dibujan los nodos de la máscara; los de su contenido aparecen al pasar el cursor por el objeto (como en Illustrator). Mover nodos en patrones recortados con miles de puntos ya no se ralentiza.
