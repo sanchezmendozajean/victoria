@@ -142,17 +142,34 @@ export function dedupePoints(points: readonly Vec2[], epsilon = 1e-9): Vec2[] {
 }
 
 /**
+ * Tangent at `p0` of the circle through three points (exact for flattened arcs, the line itself if collinear).
+ * With very uneven edges (a straight run meeting a curve) the first edge is the better estimate.
+ */
+function arcTangent(p0: Vec2, p1: Vec2, p2: Vec2): Vec2 {
+  const first = dist(p0, p1);
+  const second = dist(p1, p2);
+  if (Math.max(first, second) > 3 * Math.min(first, second)) return norm(sub(p1, p0));
+  const v1 = sub(p1, p0);
+  const v2 = sub(p2, p0);
+  return norm(sub(scale(v1, 1 / dot(v1, v1)), scale(v2, 1 / dot(v2, v2))));
+}
+
+/**
  * Fits a polyline with cubic Béziers whose maximum deviation is about `error` (same unit as the points).
  * Ends are corners; joins between fitted spans are smooth (tangent continuous by construction).
+ * `exact` is for noise-free input (flattened geometry): end tangents follow the arc through the end points
+ * instead of a chord several points long, which is what hand-drawn input needs.
  */
-export function fitCurve(input: readonly Vec2[], error: number): Anchor[] {
+export function fitCurve(input: readonly Vec2[], error: number, exact = false): Anchor[] {
   const points = dedupePoints(input);
   if (points.length === 0) return [];
   if (points.length === 1) return [{ p: { ...(points[0] as Vec2) }, in: null, out: null, kind: 'corner' }];
   const beziers: Bezier[] = [];
   const look = Math.min(points.length - 1, 3);
-  const tan1 = norm(sub(points[look] as Vec2, points[0] as Vec2));
-  const tan2 = norm(sub(points[points.length - 1 - look] as Vec2, points[points.length - 1] as Vec2));
+  const endTangent = (at: (i: number) => Vec2): Vec2 =>
+    exact && points.length > 2 ? arcTangent(at(0), at(1), at(2)) : norm(sub(at(look), at(0)));
+  const tan1 = endTangent((i) => points[i] as Vec2);
+  const tan2 = endTangent((i) => points[points.length - 1 - i] as Vec2);
   fitCubic(points, tan1, tan2, Math.max(error, 1e-6), beziers);
   const anchors: Anchor[] = beziers.map((b, i) => ({
     p: { ...b[0] },

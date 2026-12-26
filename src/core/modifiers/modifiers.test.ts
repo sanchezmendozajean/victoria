@@ -289,6 +289,26 @@ describe('outline stroke of open paths that enclose a face', () => {
     expect(inside(g, 50, 25)).toBe(false);
   });
 
+  it('round joins stay true arcs: no bumps or notches where they meet the straight edges', () => {
+    const src = [[0, 0], [12, 0], [0, 60], [-12, 60]] as const;
+    const g = getModifier('outline-stroke')!.apply(
+      { fillRule: 'nonzero', subpaths: [{ closed: true, anchors: src.map(([x, y]) => corner(x, y)) }] },
+      {},
+      { bounds: null, stroke: { ...stroke, join: 'round' } },
+    ).strokeOutline!;
+    const distance = (p: { x: number; y: number }): number =>
+      Math.min(
+        ...src.map(([ax, ay], i) => {
+          const [bx, by] = src[(i + 1) % src.length]!;
+          const t = Math.max(0, Math.min(1, ((p.x - ax) * (bx - ax) + (p.y - ay) * (by - ay)) / ((bx - ax) ** 2 + (by - ay) ** 2)));
+          return Math.hypot(p.x - ax - t * (bx - ax), p.y - ay - t * (by - ay));
+        }),
+      );
+    for (const s of g.subpaths) {
+      for (const p of flattenSubPath(s, 0.005).points) expect(Math.abs(distance(p) - 2)).toBeLessThan(0.05);
+    }
+  });
+
   it('a polyline with a sharp inner corner has no stray fill outside its band', () => {
     const g = outline(open([[0, 0], [100, 0], [10, 10]]));
     expect(inside(g, 50, 0)).toBe(true);

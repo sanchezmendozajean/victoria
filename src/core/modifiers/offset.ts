@@ -139,7 +139,7 @@ const paperSign = (points: readonly Vec2[]): number => Math.sign(toPaper(points)
 
 /** True if some point of `points` is farther than a few fit tolerances from the closed polygon `poly`. */
 function strayFrom(points: readonly Vec2[], poly: readonly Vec2[]): boolean {
-  const limit = 4 * FIT_TOLERANCE;
+  const limit = 2 * FIT_TOLERANCE;
   return points.some((p) => {
     for (let i = 0; i < poly.length; i++) {
       const a = poly[i] as Vec2;

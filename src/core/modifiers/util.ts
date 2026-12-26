@@ -141,7 +141,7 @@ export function fitPolygon(points: readonly Vec2[], tolerance: number, cornerAng
       run.push(pts[i] as Vec2);
       if (i === end && run.length > 1) break;
     }
-    const fitted = fitCurve(run, tolerance);
+    const fitted = fitCurve(run, tolerance, true);
     for (let i = 0; i < fitted.length - 1; i++) {
       const p = fitted[i] as Anchor;
       const q = fitted[i + 1] as Anchor;
