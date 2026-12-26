@@ -1,6 +1,7 @@
 # Changelog
 
 ## Sin publicar
+- **Ajustar a punto en Selección directa** (y en Ctrl desde Selección): al arrastrar un nodo, o un objeto agarrándolo por un nodo, el cursor se vuelve blanco sobre un nodo de otro objeto y el nodo queda exactamente allí, aunque las guías inteligentes estén desactivadas (con ellas activas se sigue mostrando la etiqueta «ancla»).
 - **Ajustar a punto**: los nodos de las máscaras de recorte (por ejemplo la esquina de cada baldosa) también atraen al objeto que se arrastra; antes solo contaban los objetos normales.
 - **Selección**: al arrastrar un objeto, si el cursor pasa sobre un nodo de otro objeto el cursor se vuelve una flecha blanca y, al soltar, el punto agarrado queda exactamente en ese nodo (Ajustar a punto de Illustrator). Funciona también con las guías inteligentes desactivadas; Mayús lo desactiva.
 - **Selección directa**: Alt + arrastrar (también con Ctrl desde Selección) un grupo de recorte con todos los nodos elegidos duplica el grupo. Antes clonaba cada trazado de su interior: las copias quedaban bajo la máscara, recortadas e invisibles, pero seleccionadas.

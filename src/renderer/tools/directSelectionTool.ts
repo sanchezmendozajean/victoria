@@ -40,6 +40,7 @@ import {
 } from '../../core';
 import { t } from '../i18n';
 import { constrainTo45 } from './boxGeometry';
+import { ANCHOR_SNAP_CURSOR } from './cursors';
 import { createWidgetDrag } from './widgetDrag';
 import { framesNear } from './pathHits';
 import { boxOf, currentSelection, dragged, selectedTopLevel, snapDelta } from './shared';
@@ -142,6 +143,8 @@ export function createDirectSelectionTool(id: 'tool-direct-select' | 'tool-group
 
   /** The object under the pointer whose anchors are shown although it sits inside a clipping mask (see maskedPathIds). */
   let revealed: string | null = null;
+  /** The point being dragged is over an anchor of another object and will land on it (the cursor turns white). */
+  let anchorSnapped = false;
 
   /** The selected paths whose anchors are drawn and can be picked: the contents of a clipping mask only when revealed or partly picked. */
   function shownFrames(host: ToolHost): PathFrame[] {
@@ -293,7 +296,7 @@ export function createDirectSelectionTool(id: 'tool-direct-select' | 'tool-group
    */
   function collectSnapPoints(host: ToolHost, action: Action, originals: Map<string, { frame: PathFrame; anchors: Anchor[] }>, selection: Selection): Vec2[] | null {
     const { space } = host;
-    if (!space || action.type === 'segment' || action.type === 'object' || !host.snapSources(new Set()).objects) return null;
+    if (!space || action.type === 'segment' || action.type === 'object') return null;
     const owners = new Set([...originals.values()].map((o) => o.frame.owner.id));
     const points = objectAnchorPoints(space, owners);
     // The other sub-paths of an edited compound path: its owner is left out above, but their anchors stay put.
@@ -341,9 +344,12 @@ export function createDirectSelectionTool(id: 'tool-direct-select' | 'tool-group
 
   /** Snaps a point dragged by the pointer to guides, the grid, artboards, other objects and the anchors of `snapPoints`. */
   function snapDragged(host: ToolHost, point: Vec2, exclude: ReadonlySet<string>, snapPoints: Vec2[] | null, snapSegments: readonly Segment[] = []): Vec2 {
-    const sources = { ...host.snapSources(exclude), anchors: snapPoints };
+    // Snapping onto an anchor (cursor over it) always works; aligning to anchors axis by axis is a smart-guides thing.
+    anchorSnapped = false;
+    const smart = host.snapSources(exclude);
+    const sources = { ...smart, anchors: smart.objects ? snapPoints : null };
     const hasSources = !!(sources.guides?.length || sources.grid || sources.artboards?.length || sources.objects || sources.anchors?.length);
-    if (!hasSources) {
+    if (!hasSources && !snapPoints?.length) {
       host.setSnapLines(null);
       return point;
     }
@@ -359,11 +365,20 @@ export function createDirectSelectionTool(id: 'tool-direct-select' | 'tool-group
       }
     }
     if (nearest) {
-      host.setSnapLines([
-        { axis: 'x', value: nearest.x, kind: 'anchor', from: nearest.y, to: nearest.y, label: 'anchor' },
-        { axis: 'y', value: nearest.y, kind: 'anchor', from: nearest.x, to: nearest.x, label: null },
-      ]);
+      anchorSnapped = true;
+      host.setSnapLines(
+        smart.objects
+          ? [
+              { axis: 'x', value: nearest.x, kind: 'anchor', from: nearest.y, to: nearest.y, label: 'anchor' },
+              { axis: 'y', value: nearest.y, kind: 'anchor', from: nearest.x, to: nearest.x, label: null },
+            ]
+          : null,
+      );
       return { ...nearest };
+    }
+    if (!hasSources) {
+      host.setSnapLines(null);
+      return point;
     }
     const snapped = snapPoint(point, sources, host.pickTolerance);
     let target = { x: point.x + snapped.dx, y: point.y + snapped.dy };
@@ -492,7 +507,7 @@ export function createDirectSelectionTool(id: 'tool-direct-select' | 'tool-group
 
   return {
     id,
-    cursor: () => 'default',
+    cursor: () => (anchorSnapped && state.kind === 'drag' ? ANCHOR_SNAP_CURSOR : 'default'),
 
     onPointerDown(event, host) {
       const { session, space } = host;

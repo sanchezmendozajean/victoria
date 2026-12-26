@@ -803,3 +803,35 @@ describe('Direct Selection · clipping groups', () => {
     expect(rects(tool, t)).toHaveLength(4);
   });
 });
+
+describe('Direct Selection · snap to point (smart guides off)', () => {
+  const grab = () => {
+    const { t, tool } = setup(); // smart guides are off in the test host
+    const a = square(t, 0, 0, 100);
+    const other = square(t, 300, 300, 100);
+    click(tool, t, 50, 50);
+    t.session.select(withAnchors(t.session.selection, { [a.id]: [0, 1, 2, 3] })); // every anchor picked, as Ctrl does in the Selection tool
+    return { t, tool, a, other };
+  };
+
+  it('the anchor you hold lands on the anchor under the pointer, and the cursor turns white', () => {
+    const { t, tool, a } = grab();
+    tool.onPointerDown(ev(0, 0), t.host);
+    tool.onPointerMove(ev(100, 100), t.host);
+    expect(tool.cursor(false)).toBe('default');
+    tool.onPointerMove(ev(302, 299), t.host); // 2 px from the anchor (300, 300)
+    expect(tool.cursor(false)).not.toBe('default');
+    tool.onPointerUp(ev(302, 299), t.host);
+    expect(worldAnchor(t, a.id)).toEqual({ x: 300, y: 300 });
+    expect(tool.cursor(false)).toBe('default');
+  });
+
+  it('away from every anchor the object follows the pointer', () => {
+    const { t, tool, a } = grab();
+    tool.onPointerDown(ev(0, 0), t.host);
+    tool.onPointerMove(ev(100, 100), t.host);
+    tool.onPointerMove(ev(210, 190), t.host);
+    tool.onPointerUp(ev(210, 190), t.host);
+    expect(worldAnchor(t, a.id)).toEqual({ x: 210, y: 190 });
+  });
+});
