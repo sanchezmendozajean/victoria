@@ -794,3 +794,26 @@ describe('Selection tool · snap to point while dragging an object', () => {
     expect(nodeY(t, a.id)).toBe(350);
   });
 });
+
+describe('Selection tool · cursor while dragging a clipped tile', () => {
+  it('stays the plain arrow away from other anchors (the dragged tile\'s own anchors never count)', () => {
+    const { t, tool } = setup();
+    const tile = (x: number, y: number) => {
+      const mask = createPath(t.ids, [cornerAnchor({ x: 0, y: 0 }), cornerAnchor({ x: 100, y: 0 }), cornerAnchor({ x: 100, y: 100 }), cornerAnchor({ x: 0, y: 100 })], true);
+      const inside = createPath(t.ids, [cornerAnchor({ x: 10, y: 10 }), cornerAnchor({ x: 40, y: 10 }), cornerAnchor({ x: 40, y: 40 })], true);
+      const clip = createClipGroup(t.ids, [mask, inside]);
+      clip.transform = translation(x, y);
+      return t.add(clip);
+    };
+    const a = tile(0, 0);
+    tile(500, 500);
+    click(tool, t, 30, 15); // on the clipped content
+    expect(selectedIds(t)).toEqual([a.id]);
+    tool.onPointerDown(ev(30, 15), t.host); // grabbed on the clipped content
+    for (const [x, y] of [[35, 20], [90, 60], [150, 90], [230, 150]] as const) {
+      tool.onPointerMove(ev(x, y), t.host);
+      expect(tool.cursor(false)).toBe(SELECT_CURSOR);
+    }
+    tool.onPointerUp(ev(230, 150), t.host);
+  });
+});
