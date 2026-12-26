@@ -7,6 +7,7 @@ import {
   anchorsInRect,
   convertShapeToPath,
   emptySelection,
+  frameOf,
   moveAnchors,
   moveHandle,
   pathFrameOf,
@@ -31,6 +32,7 @@ import {
   type SnapLine,
   type Anchor,
   type Matrix,
+  type Node,
   type PathFrame,
   type Rect,
   type Selection,
@@ -80,6 +82,32 @@ function selectedFrames(host: ToolHost): PathFrame[] {
   return selection && host.space ? pathsOfNodes(host.space, selection.ids) : [];
 }
 
+/**
+ * Ids of the paths that live inside the mask of a clipping group among the selected objects (everything after the first
+ * child, which is the mask itself). Illustrator does not show their anchors until the pointer is over them: a pattern
+ * clipped to a square would otherwise paint thousands of squares on every frame of a drag.
+ */
+function maskedPathIds(host: ToolHost, selection: Selection): Set<string> {
+  const hidden = new Set<string>();
+  const space = host.space;
+  if (!space) return hidden;
+  const addPaths = (node: Node): void => {
+    if (node.type === 'path' || node.type === 'shape') hidden.add(node.id);
+    else if (node.type === 'compound') for (const c of node.children) hidden.add(c.id);
+    else if (node.type === 'group' || node.type === 'clipGroup') for (const c of node.children) addPaths(c);
+  };
+  const walk = (node: Node): void => {
+    if (node.type === 'clipGroup') {
+      node.children.forEach((c, i) => (i === 0 ? walk(c) : addPaths(c)));
+    } else if (node.type === 'group') for (const c of node.children) walk(c);
+  };
+  for (const id of selection.ids) {
+    const frame = frameOf(space, id);
+    if (frame) walk(frame.node);
+  }
+  return hidden;
+}
+
 /** Handles drawn for the selected anchors, and the neighbours' handles on the segments touching them. */
 function visibleHandles(selection: Selection, frames: PathFrame[]): Array<{ frame: PathFrame; index: number; which: 'in' | 'out' }> {
   const out: Array<{ frame: PathFrame; index: number; which: 'in' | 'out' }> = [];
@@ -112,10 +140,23 @@ export function createDirectSelectionTool(id: 'tool-direct-select' | 'tool-group
 
   const tolerance = (host: ToolHost) => PICK_PX / host.view.zoom;
 
+  /** The object under the pointer whose anchors are shown although it sits inside a clipping mask (see maskedPathIds). */
+  let revealed: string | null = null;
+
+  /** The selected paths whose anchors are drawn and can be picked: the contents of a clipping mask only when revealed or already picked. */
+  function shownFrames(host: ToolHost): PathFrame[] {
+    const selection = currentSelection(host);
+    const frames = selectedFrames(host);
+    if (!selection) return frames;
+    const masked = maskedPathIds(host, selection);
+    if (masked.size === 0) return frames;
+    return frames.filter((f) => !masked.has(f.path.id) || f.owner.id === revealed || selectedAnchorIndices(selection, f.path.id).length > 0);
+  }
+
   function hitHandle(host: ToolHost, p: Vec2) {
     const selection = currentSelection(host);
     if (!selection || !host.options.showHandles) return null;
-    for (const h of visibleHandles(selection, selectedFrames(host))) {
+    for (const h of visibleHandles(selection, shownFrames(host))) {
       const handle = h.frame.path.anchors[h.index]?.[h.which];
       if (handle && Math.hypot(toWorld(h.frame.world, handle).x - p.x, toWorld(h.frame.world, handle).y - p.y) <= tolerance(host)) return h;
     }
@@ -135,7 +176,7 @@ export function createDirectSelectionTool(id: 'tool-direct-select' | 'tool-group
       }
       return best as { frame: PathFrame; index: number; distance: number } | null;
     };
-    return nearest(selectedFrames(host)) ?? nearest(framesNear(host, p));
+    return nearest(shownFrames(host)) ?? nearest(framesNear(host, p));
   }
 
   /** The anchor the pointer is over while idle: drawn bigger so it can be seen and picked with one click. */
@@ -497,8 +538,15 @@ export function createDirectSelectionTool(id: 'tool-direct-select' | 'tool-group
       if (widgets.move(event, host)) return;
       switch (state.kind) {
         case 'idle': {
-          host.setHover(host.hitAt(event.doc));
+          const under = host.hitAt(event.doc);
+          host.setHover(under);
           const over = hitAnchor(host, event.doc);
+          // Passing over an object (or one of its anchors) inside a clipping mask shows its anchors.
+          const reveal = over?.frame.owner.id ?? (under && !under.generated ? under.node.id : null);
+          if (reveal !== revealed) {
+            revealed = reveal;
+            host.invalidateOverlay();
+          }
           if (over?.frame.path.id !== hovered?.frame.path.id || over?.index !== hovered?.index) {
             hovered = over ? { frame: over.frame, index: over.index } : null;
             host.invalidateOverlay();
@@ -606,6 +654,7 @@ export function createDirectSelectionTool(id: 'tool-direct-select' | 'tool-group
 
     onLeave(host) {
       if (state.kind === 'idle') host.setHover(null);
+      revealed = null;
     },
 
     cancel(host) {
@@ -620,7 +669,7 @@ export function createDirectSelectionTool(id: 'tool-direct-select' | 'tool-group
       widgets.draw(ctx, host, theme);
       const selection = currentSelection(host);
       if (selection && !host.options.hideEdges) {
-        const frames = selectedFrames(host);
+        const frames = shownFrames(host);
         const view = host.view;
         const screen = (frame: PathFrame, p: Vec2) => {
           const w = toWorld(frame.world, p);

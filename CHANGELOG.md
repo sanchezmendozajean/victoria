@@ -1,6 +1,7 @@
 # Changelog
 
 ## Sin publicar
+- **Selección directa**: con un grupo de recorte seleccionado solo se dibujan los nodos de la máscara; los de su contenido aparecen al pasar el cursor por el objeto (como en Illustrator). Mover nodos en patrones recortados con miles de puntos ya no se ralentiza.
 - **Imprimir (Windows)**: la impresión directa envía a la impresora el mismo PDF que escribe Exportar (con SumatraPDF, vía `pdf-to-printer`), no el que Chromium hace desde el SVG. Antes, dos formas que se tocaban mostraban una línea clara en la costura.
 
 ## 1.2.2 — Restablecer cuadro delimitador en el clic derecho

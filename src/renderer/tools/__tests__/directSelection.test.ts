@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { createCompound, createGroup, createLine, createPath, pathFrameOf, pointOnSegment, segmentsOf, selectOnly, translation, withAnchors, type Anchor, type Node, type PathNode } from '../../../core';
+import { createClipGroup, createCompound, createGroup, createLine, createPath, pathFrameOf, pointOnSegment, segmentsOf, selectOnly, translation, withAnchors, type Anchor, type Node, type PathNode } from '../../../core';
 import { createDirectSelectionTool } from '../directSelectionTool';
 import { createLassoTool } from '../lassoTool';
 import { click, createTestHost, drag, ev, selectedIds, type TestHost } from './fakeHost';
@@ -722,5 +722,32 @@ describe('Direct Selection · snapping to the outline of other objects', () => {
     pick(off.tool, off.t, 600, 500);
     drag(off.tool, off.t, { x: 600, y: 500 }, { x: 700, y: 914.5 });
     expect(anchorsOf(off.t, p2.id)[1]!.p).toEqual({ x: 700, y: 914.5 });
+  });
+});
+
+describe('Direct Selection · clipping groups', () => {
+  /** A clip group whose mask is a square at (0,0)-(200,200) and whose content is a triangle with anchors at (50,50), (150,50), (100,150). */
+  const clipped = (t: TestHost) => {
+    const mask = createPath(t.ids, [corner(0, 0), corner(200, 0), corner(200, 200), corner(0, 200)], true);
+    const content = createPath(t.ids, [corner(50, 50), corner(150, 50), corner(100, 150)], true);
+    const clip = createClipGroup(t.ids, [mask, content]);
+    t.add(clip);
+    t.session.select(selectOnly(t.space().id, [clip.id]));
+    return { clip, mask, content };
+  };
+
+  it('does not draw the anchors of the content of a mask, only the mask\'s', () => {
+    const { t, tool } = setup();
+    clipped(t);
+    expect(rects(tool, t)).toHaveLength(4);
+  });
+
+  it('draws them while the pointer is over the object, and hides them again when it leaves', () => {
+    const { t, tool } = setup();
+    clipped(t);
+    tool.onPointerMove(ev(100, 80), t.host);
+    expect(rects(tool, t)).toHaveLength(7);
+    tool.onPointerMove(ev(10, 190), t.host);
+    expect(rects(tool, t)).toHaveLength(4);
   });
 });
