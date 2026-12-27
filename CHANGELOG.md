@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.2.8 — Lint y tipos sin errores
+- **Mantenimiento**: corregidos los errores de lint y de tipos que detenían la integración continua. Sin cambios visibles en la aplicación.
+
 ## 1.2.7 — Espacio en los diálogos y campos alineados
 - **Propiedades › Apariencia**: los campos de grosor y opacidad quedan juntos a sus botones, alineados a la izquierda.
 - **Diálogos**: la barra espaciadora pulsa el botón que tiene el foco. Antes se reservaba siempre para la herramienta Mano, también con un diálogo abierto.

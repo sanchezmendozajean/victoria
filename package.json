@@ -1,7 +1,7 @@
 {
   "name": "victoria",
   "productName": "Victoria",
-  "version": "1.2.7",
+  "version": "1.2.8",
   "description": "Editor vectorial de escritorio con la sensación de dibujo de Illustrator",
   "private": true,
   "main": "dist-electron/main/index.js",
