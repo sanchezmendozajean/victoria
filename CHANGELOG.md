@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.2.9 — Trazados compuestos y centro de rotación
+- **Rotar, Reflejar y Escala**: el centro se puede arrastrar, y se ajusta a nodos, guías y guías inteligentes. Sin centro fijado, una forma asimétrica ya no se desplaza mientras gira.
+- **Pluma**: en un trazado compuesto seleccionado, el clic sobre un segmento o un nodo vuelve a añadir o eliminar el ancla. Antes empezaba un trazado nuevo encima.
+- **Tijeras y «Cortar en ancla»**: funcionan también en trazados compuestos; las partes cortadas siguen dentro del compuesto.
+- **Eliminar punto de ancla**: quitar nodos de una parte de un trazado compuesto ya no borra el compuesto entero.
+
 ## 1.2.8 — Lint y tipos sin errores
 - **Mantenimiento**: corregidos los errores de lint y de tipos que detenían la integración continua. Sin cambios visibles en la aplicación.
 
