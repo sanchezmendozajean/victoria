@@ -62,7 +62,9 @@ export function FillPanel() {
     const base = shown ?? convertColor(FALLBACK, shownModel);
     const values = [...base.values];
     values[index] = value;
-    commit({ model: shownModel, values, ...(base.alpha === undefined ? {} : { alpha: base.alpha }) });
+    const next: Color = { model: shownModel, values, ...(base.alpha === undefined ? {} : { alpha: base.alpha }) };
+    commit(next);
+    return next;
   };
 
   const gradientPaint = !paint.mixed && (paint.value.type === 'linear' || paint.value.type === 'radial');
@@ -147,8 +149,7 @@ export function FillPanel() {
                   value={shown ? (shown.values[index] ?? 0) : null}
                   onCommit={(v) => {
                     key.current = undefined;
-                    setChannel(index, v);
-                    if (shown) rememberColor(shown);
+                    rememberColor(setChannel(index, v));
                   }}
                   min={0}
                   max={channel.max}
@@ -160,7 +161,10 @@ export function FillPanel() {
               </Row>
             ))}
             <Spectrum onPick={(c) => commit(c)} onStart={start} onEnd={end} />
-            <Recents onPick={(c) => applyPaint(active, { type: 'solid', color: c })} />
+            <Recents onPick={(c) => {
+              applyPaint(active, { type: 'solid', color: c });
+              rememberColor(c);
+            }} />
           </>
         )}
       </Section>

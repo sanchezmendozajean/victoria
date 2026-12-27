@@ -63,7 +63,7 @@ Grosor (con desplegable de valores), extremos (recto/redondeado/proyectado), esq
 
 ## Relleno y color (★)
 
-- Muestra superpuesta relleno/trazo (como Illustrator, esquina superior izquierda): clic activa uno, flecha curva intercambia (Mayús+X), icono "por defecto" (D), y botones Color / Degradado / Ninguno (`,` `.` `/`).
+- Muestra superpuesta relleno/trazo (como Illustrator, esquina superior izquierda): clic activa uno, flecha curva intercambia (Mayús+X), cuadradito con el **último color usado** (clic = pintar con él el relleno o trazo activo; los colores por defecto quedan en la tecla D), y botones Color / Degradado / Ninguno (`,` `.` `/`).
 - Selector de modelo: RGB, HSB, CMYK, Escala de grises, HEX. Deslizadores con degradado de previsualización.
 - Rampa de color (espectro) en la parte inferior.
 - Cuentagotas de pantalla.

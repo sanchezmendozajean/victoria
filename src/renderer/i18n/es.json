@@ -232,7 +232,7 @@
   "toolbar.fill": "Relleno",
   "toolbar.stroke": "Trazo",
   "toolbar.swap": "Intercambiar relleno y trazo",
-  "toolbar.defaults": "Relleno y trazo por defecto",
+  "toolbar.lastColor": "Aplicar el último color usado",
   "toolbar.paintColor": "Color",
   "toolbar.paintGradient": "Degradado",
   "toolbar.paintNone": "Ninguno",

@@ -318,7 +318,7 @@
   background-size: 6px 6px;
 }
 .vc-paintwidget__swap,
-.vc-paintwidget__defaults {
+.vc-paintwidget__last {
   position: absolute;
   z-index: 3;
   display: flex;
@@ -331,7 +331,7 @@
   right: 0;
   top: 0;
 }
-.vc-paintwidget__defaults {
+.vc-paintwidget__last {
   left: 0;
   bottom: 0;
 }
@@ -350,8 +350,16 @@
   padding: 0 2px;
 }
 .vc-paintstack .vc-paintwidget__swap,
-.vc-paintstack .vc-paintwidget__defaults {
+.vc-paintstack .vc-paintwidget__last {
   position: static;
+}
+
+/* The colour used last: a small chip framed in white and black so that any colour reads on the panel. */
+.vc-paintwidget__lastchip {
+  width: 12px;
+  height: 12px;
+  border: 1px solid #fff;
+  box-shadow: 0 0 0 1px #000;
 }
 
 .vc-paintmodes {

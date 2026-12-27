@@ -1,6 +1,7 @@
+import { useSyncExternalStore } from 'react';
 import { useShortcuts } from '../app/useShortcuts';
 import { useUi } from '../app/store';
-import { defaultPaints, paintAsColor, paintAsGradient, paintAsNone, swapPaints } from '../app/paintActions';
+import { applyPaint, paintAsColor, paintAsGradient, paintAsNone, swapPaints } from '../app/paintActions';
 import { SHORTCUTS, formatAccelerator } from '../app/shortcuts';
 import { cx } from '../components/cx';
 import { Icon } from '../components/Icon';
@@ -9,7 +10,8 @@ import { t } from '../i18n';
 import { paintCss } from './kit';
 import { usePanelContext } from './context';
 import { lookOf } from './look';
-import { defaultAppearance, type Paint, type Resources } from '../../core';
+import { loadLastColor, recentColorsVersion, subscribeRecentColors } from './recentColors';
+import { colorToCss, defaultAppearance, type Paint, type Resources } from '../../core';
 
 const EMPTY: Resources = { swatches: [], gradients: [], images: {}, fonts: {}, modifierPresets: [] };
 
@@ -22,23 +24,10 @@ export function usePaintLook() {
 
 const modeOf = (paint: Paint): 'color' | 'gradient' | 'none' => (paint.type === 'none' ? 'none' : paint.type === 'solid' || paint.type === 'swatch' ? 'color' : 'gradient');
 
-/** design/Restablecer predeterminado.svg: drawn on its own 12 px grid, white backing so it reads on the dark panel. */
-function DefaultColorsGlyph() {
-  return (
-    <svg width="12" height="12" viewBox="0 0 12 12" shapeRendering="crispEdges" aria-hidden="true">
-      <polygon fill="#fff" points="3,12 3,9 0,9 0,0 9,0 9,3 12,3 12,12" />
-      <rect x="4" y="4" width="7" height="7" />
-      <rect x="6" y="6" width="3" height="3" fill="#fff" />
-      <rect x="1" y="1" width="7" height="7" />
-      <rect x="2" y="2" width="5" height="5" fill="#fff" />
-    </svg>
-  );
-}
-
 /**
  * Fill and stroke overlay of Illustrator (specs/06 · Relleno y color): fill top-left, hollow stroke
  * bottom-right. A click makes one active, a double click opens the colour picker; the curved arrow swaps
- * (Mayús+X) and the small icon restores the defaults (D).
+ * (Mayús+X) and the small chip shows the colour used last: a click paints the active one with it.
  */
 export function PaintWidget({ size = 36, testId = 'paint-widget', stacked = false }: { size?: number; testId?: string; stacked?: boolean }) {
   useShortcuts();
@@ -47,6 +36,8 @@ export function PaintWidget({ size = 36, testId = 'paint-widget', stacked = fals
   const setActive = useUi((s) => s.setActivePaint);
   const openPicker = useUi((s) => s.openColorPicker);
   const os = useUi((s) => s.platform.os);
+  useSyncExternalStore(subscribeRecentColors, recentColorsVersion);
+  const last = loadLastColor();
   const chip = Math.round(size * 0.66);
   const fillChip = chip - 1; // the fill is a pixel smaller than the stroke frame
   const fillCss = look.fill.mixed ? null : paintCss(look.fill.value, resources);
@@ -61,9 +52,16 @@ export function PaintWidget({ size = 36, testId = 'paint-widget', stacked = fals
       <Icon id="swap-fill-stroke" size={14} />
     </button>
   );
-  const defaults = (
-    <button type="button" className="vc-paintwidget__defaults" style={stacked ? undefined : corner} data-testid={`${testId}-defaults`} {...tip(t('toolbar.defaults'), 'D')} onClick={defaultPaints}>
-      <DefaultColorsGlyph />
+  const lastColor = (
+    <button
+      type="button"
+      className="vc-paintwidget__last"
+      style={stacked ? undefined : corner}
+      data-testid={`${testId}-last`}
+      {...tip(t('toolbar.lastColor'))}
+      onClick={() => applyPaint(active, { type: 'solid', color: last })}
+    >
+      <span className="vc-paintwidget__lastchip" style={{ background: colorToCss(last) }} />
     </button>
   );
 
@@ -88,7 +86,7 @@ export function PaintWidget({ size = 36, testId = 'paint-widget', stacked = fals
         {...tip(t('toolbar.fill'), 'X')}
       />
       {!stacked && swap}
-      {!stacked && defaults}
+      {!stacked && lastColor}
     </div>
   );
   // One-column toolbar: defaults and swap sit in a row above the widget.
@@ -96,7 +94,7 @@ export function PaintWidget({ size = 36, testId = 'paint-widget', stacked = fals
   return (
     <div className="vc-paintstack">
       <div className="vc-paintstack__row">
-        {defaults}
+        {lastColor}
         {swap}
       </div>
       {widget}

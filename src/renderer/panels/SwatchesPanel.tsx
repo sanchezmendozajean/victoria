@@ -13,6 +13,7 @@ import {
   type Swatch,
 } from '../../core';
 import { applyGradientSwatch, applyPaint } from '../app/paintActions';
+import { rememberColor } from './recentColors';
 import { useUi } from '../app/store';
 import { cx } from '../components/cx';
 import { Icon } from '../components/Icon';
@@ -116,7 +117,10 @@ export function SwatchesPanel() {
             onClick={() => {
               setSelected(s.id);
               if (s.gradient) applyGradientSwatch(active, s.gradient);
-              else applyPaint(active, { type: 'swatch', swatchId: s.id });
+              else {
+                applyPaint(active, { type: 'swatch', swatchId: s.id });
+                rememberColor(s.color);
+              }
             }}
             onDoubleClick={() => setEditing(s.id)}
           >

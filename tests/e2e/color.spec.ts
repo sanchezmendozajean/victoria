@@ -118,12 +118,21 @@ test.describe('colour, stroke and panels (phase 6)', () => {
     await expectPixel(page, -100, -20, [255, 0, 0], 12);
   });
 
-  test('toolbar: swap and defaults, Ninguno and Color keep the last colour', async () => {
+  test('toolbar: swap, last colour and defaults, Ninguno and Color keep the last colour', async () => {
     const { page } = ctx;
     await rectangle(page, -150, -60, -50, 20);
     await page.getByTestId('paint-widget-swap').click(); // fill ↔ stroke: black fill, white stroke
     await expectPixel(page, -100, -20, [0, 0, 0]);
-    await page.getByTestId('paint-widget-defaults').click();
+    // The small chip paints with the colour used last (here, one typed as hex).
+    await page.getByTestId('paint-widget-fill').dblclick({ position: { x: 4, y: 4 } });
+    await page.getByTestId('picker-hex').fill('FF0000');
+    await page.keyboard.press('Enter');
+    await page.getByTestId('picker-ok').click();
+    await page.keyboard.press('d');
+    await expectPixel(page, -100, -20, [255, 255, 255]);
+    await page.getByTestId('paint-widget-last').click();
+    await expectPixel(page, -100, -20, [255, 0, 0]);
+    await page.keyboard.press('d');
     await expectPixel(page, -100, -20, [255, 255, 255]);
     await page.keyboard.press('/'); // fill: none
     expect(near(await pixel(page, -100, -20), [255, 255, 255])).toBe(true); // the artboard shows through
