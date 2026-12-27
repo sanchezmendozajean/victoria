@@ -1,6 +1,9 @@
 # Changelog
 
-## Sin publicar
+## 1.2.6 — Exportación fiel de trazos, Inclinar y Extensión de sombras
+- **Exportar e imprimir**: los trazos de objetos escalados salen con el grosor que se ve en el lienzo (PDF, SVG, PNG e impresión). Antes se reducían o ampliaban con la escala del objeto; un borde de 6 pt en un logo al 16 % salía de 1 pt. Al abrir un SVG con objetos escalados, el grosor del trazo se toma también como medida de la página.
+- **Relleno y trazo**: el cuadradito de «por defecto» ahora muestra el **último color usado** y al hacer clic pinta con él el relleno o trazo activo. Los colores por defecto siguen en la tecla **D**.
+- **Sombra paralela y Resplandor exterior**: nuevo parámetro **Extensión** (como el *spread* de CSS), que engorda la silueta antes del desenfoque.
 - **Transformación libre**: la caja que dejan la perspectiva, la distorsión libre y la inclinación se conserva mientras sigas en la herramienta; vuelve a ser rectangular al salir de ella.
 - **Transformación libre › Inclinar** (nuevo, quinto botón): arrastrar un lado superior o inferior inclina en horizontal; uno lateral, en vertical.
 - **Texto**: el doble clic en el círculo a la derecha de un texto vuelve a convertirlo entre texto de punto y de área. Antes, el primer clic seleccionaba lo que había detrás.
