@@ -16,6 +16,7 @@ import {
   createPolygon,
   createStar,
   type ShapeNode,
+  type Anchor,
   cornerAnchor,
   DocumentSession,
   getActiveSpace,
@@ -263,12 +264,21 @@ describe('scaling a rectangle keeps its corners round', () => {
   });
 });
 
+/** What these tests read of a node whose type the command under test may change. */
+interface AnyShape {
+  type: string;
+  shape?: string;
+  transform: number[];
+  params: { w: number; h: number; radius: number; cornerRadius: number; radii: number[] };
+  anchors: Anchor[];
+}
+
 describe('scaling polygons, stars and rounded paths', () => {
   const put = (make: (ids: ReturnType<typeof sequentialIds>) => ShapeNode) => {
     const t = setup();
     const node = make(t.ids);
     t.session.run(addNode(t.space().id, t.space().layers[0]!.id, node));
-    return { ...t, node, at: () => t.space().layers[0]!.children[1] as any };
+    return { ...t, node, at: () => t.space().layers[0]!.children[1] as unknown as AnyShape };
   };
 
   it('a uniform scale goes into the polygon radius and keeps the corner radius', () => {
@@ -284,11 +294,11 @@ describe('scaling polygons, stars and rounded paths', () => {
     session.run(transformNodes(space().id, [node.id], scaling(2, 1)));
     expect(at().type).toBe('path');
     expect(at().transform.slice(0, 4)).toEqual([1, 0, 0, 1]);
-    expect(at().anchors.every((a: any) => a.cornerRadius === 3)).toBe(true);
-    expect(Math.max(...at().anchors.map((a: any) => a.p.x))).toBeGreaterThan(60);
+    expect(at().anchors.every((a) => a.cornerRadius === 3)).toBe(true);
+    expect(Math.max(...at().anchors.map((a) => a.p.x))).toBeGreaterThan(60);
     session.run(transformNodes(space().id, [node.id], scaling(1, 2)));
     expect(at().transform.slice(0, 4)).toEqual([1, 0, 0, 1]);
-    expect(at().anchors.every((a: any) => a.cornerRadius === 3)).toBe(true);
+    expect(at().anchors.every((a) => a.cornerRadius === 3)).toBe(true);
   });
 });
 
@@ -301,7 +311,7 @@ describe('Restablecer cuadro delimitador on a live rectangle', () => {
     rect.transform = [0, 2, -1, 0, 300, 200]; // 90° turn, x scaled 2, y scaled 1 (columns: (0,2), (-1,0))
     t.session.run(addNode(t.space().id, t.space().layers[0]!.id, rect));
     t.session.run(resetBoundingBox(t.space().id, [rect.id]));
-    const got = t.space().layers[0]!.children[1] as any;
+    const got = t.space().layers[0]!.children[1] as unknown as AnyShape;
     expect(got.shape).toBe('rect');
     expect(got.transform.slice(0, 4).map((v: number) => Math.abs(v) < 1e-9 ? 0 : v)).toEqual([Math.sqrt(2), 0, 0, Math.sqrt(2)]);
     expect(got.params.w * got.params.h).toBeCloseTo(100 * 50 * 2 / 2, 6);
@@ -313,6 +323,6 @@ describe('Restablecer cuadro delimitador on a live rectangle', () => {
     rect.transform = rotateAbout(0.5, { x: 0, y: 0 });
     t.session.run(addNode(t.space().id, t.space().layers[0]!.id, rect));
     t.session.run(resetBoundingBox(t.space().id, [rect.id]));
-    expect((t.space().layers[0]!.children[1] as any).type).toBe('path');
+    expect((t.space().layers[0]!.children[1] as unknown as AnyShape).type).toBe('path');
   });
 });

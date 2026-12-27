@@ -306,8 +306,8 @@ function TransformForm({ kind, origin, ids: currentIds }: FormProps) {
             <fieldset className="vc-transform__group">
               <legend>{t('transform.options')}</legend>
               {/* Documents have no pattern fills yet: both options are shown as in Illustrator, locked. */}
-              <CheckRow checked label={t('transform.objects')} disabled />
-              <CheckRow checked={false} label={t('transform.patterns')} disabled />
+              <CheckRow checked label={t('transform.objects')} disabled onChange={() => undefined} />
+              <CheckRow checked={false} label={t('transform.patterns')} disabled onChange={() => undefined} />
             </fieldset>
           </>
         )}

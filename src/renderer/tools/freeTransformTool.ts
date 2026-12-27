@@ -272,9 +272,9 @@ export function createFreeTransformTool(): Tool {
       gesture = { kind: 'widget' };
       return;
     }
-    const rect = previous && previous.kind !== 'skew' ? previous.rect : (selectionBounds(space, ids, { ink: true }) ?? bounds);
-    const frozen = previous && previous.kind !== 'skew' ? previous.frozen : space;
-    const from = previous && previous.kind !== 'skew' ? previous.quad : rectQuad(rect);
+    const rect = previous ? previous.rect : (selectionBounds(space, ids, { ink: true }) ?? bounds);
+    const frozen = previous ? previous.frozen : space;
+    const from = previous ? previous.quad : rectQuad(rect);
     gesture = { kind: 'quad', mode, handle, rect, ids, frozen, key: host.gestureKey(), start: event.doc, screen: event.screen, started: false, from, quad: from };
   }
 
