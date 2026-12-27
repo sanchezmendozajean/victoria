@@ -3,6 +3,7 @@ import {
   addModifier,
   combineCommands,
   defaultParams,
+  findModifier,
   getModifier,
   locateNode,
   newModifier,
@@ -58,8 +59,8 @@ function ModifierForm({ dialog, session }: { dialog: NonNullable<ReturnType<type
     const base = defaultParams(dialog.modifierId);
     if (dialog.edit && space) {
       const node = locateNode(space, dialog.edit.nodeId)?.node;
-      const item = node?.appearance.items.find((i) => i.kind === 'modifier' && i.mod.id === dialog.edit?.modId);
-      if (item && item.kind === 'modifier') for (const [k, v] of Object.entries(item.mod.params)) if (typeof v === 'number' || typeof v === 'string' || typeof v === 'boolean') base[k] = v;
+      const mod = node ? findModifier(node.appearance, dialog.edit.modId) : null;
+      if (mod) for (const [k, v] of Object.entries(mod.params)) if (typeof v === 'number' || typeof v === 'string' || typeof v === 'boolean') base[k] = v;
     } else {
       const last = useUi.getState().lastModifier;
       if (last && last.modifierId === dialog.modifierId) Object.assign(base, last.params);

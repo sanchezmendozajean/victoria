@@ -2,7 +2,7 @@ import { sameColor } from './color';
 import { childrenOf, locateNodes } from './queries';
 import { defaultStroke } from './factory';
 import type { IdGenerator } from './ids';
-import type { Appearance, AppearanceItem, Node, Paint, Space, StrokeStyle } from './types';
+import type { Appearance, AppearanceItem, ModifierInstance, Node, Paint, Space, StrokeStyle } from './types';
 
 // Reading appearance across a selection for the panels: a value shared by every object is shown,
 // anything else is "mixed" (the panel field stays empty).
@@ -93,6 +93,15 @@ export function commonItemOpacity(nodes: readonly Node[], kind: 'fill' | 'stroke
 /** The first solid colour or swatch colour among the nodes' fills (what a plain click on a colour mode needs). */
 export function firstSolid(paint: Paint): Extract<Paint, { type: 'solid' }>['color'] | null {
   return paint.type === 'solid' ? paint.color : null;
+}
+
+/** A modifier by id, wherever it lives: on the whole object or on one of its fills or strokes. */
+export function findModifier(appearance: Appearance, modId: string): ModifierInstance | null {
+  for (const item of appearance.items) {
+    const found = (item.kind === 'modifier' ? [item.mod] : item.modifiers).find((m) => m.id === modId);
+    if (found) return found;
+  }
+  return null;
 }
 
 /** A deep copy of an appearance whose modifier instances get fresh ids (Eyedropper, new-object look). */

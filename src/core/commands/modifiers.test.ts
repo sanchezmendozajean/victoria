@@ -10,6 +10,7 @@ import {
   duplicateModifier,
   evaluateNode,
   expandModifiers,
+  findModifier,
   geometricBoundsInParent,
   getActiveSpace,
   hitTest,
@@ -118,6 +119,19 @@ describe('apply modifiers (expand)', () => {
     expect(node.transform[4]).toBe(10);
     t.session.undo();
     expect(t.get(r.id).appearance.items.some((i) => i.kind === 'modifier')).toBe(true);
+  });
+
+  it('findModifier finds a modifier on the object and on one of its fills or strokes', () => {
+    const t = setup();
+    const r = t.rect(0, 0);
+    t.add(r, 'drop-shadow', { dx: 8 });
+    const onItem = newModifier(t.ids, 'drop-shadow', { dx: 12 });
+    t.session.run(addModifier(t.space().id, [{ nodeId: r.id, mod: onItem, target: { zone: 'item', index: 0 } }]));
+    const { appearance } = t.get(r.id);
+    expect(findModifier(appearance, onItem.id)?.params).toMatchObject({ dx: 12 });
+    const own = appearance.items.find((i) => i.kind === 'modifier');
+    expect(own?.kind === 'modifier' && findModifier(appearance, own.mod.id)?.params).toMatchObject({ dx: 8 });
+    expect(findModifier(appearance, 'missing')).toBeNull();
   });
 
   it('a drop shadow becomes an object under the shape; outline stroke becomes a filled outline', () => {
