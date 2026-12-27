@@ -106,6 +106,28 @@ describe('text commands', () => {
     expect(get().story.map((r) => [r.text, r.style.fontStyle])).toEqual([['foo', 'Bold'], [' bar', 'Regular']]);
   });
 
+  it('aligning point text moves the lines inside its box, not the object', () => {
+    const { session, space, get } = setup('point', 'foo bar\nfoo');
+    session.run(transformNodes(space().id, [get().id], scaling(2, 2)));
+    const box = () => {
+      const { minX, maxX } = textGeometry(get()).layout!.bounds;
+      const [a, , , , x] = get().transform;
+      return [a * minX + x, a * maxX + x];
+    };
+    const start = box();
+    const lineStarts = () => textGeometry(get()).layout!.lines.map((l) => get().transform[0] * l.x + get().transform[4] - start[0]!);
+    for (const align of ['center', 'right', 'left'] as const) {
+      session.run(styleParagraphs(space().id, [get().id], { align }));
+      expect(box()[0]).toBeCloseTo(start[0]!, 6);
+      expect(box()[1]).toBeCloseTo(start[1]!, 6);
+    }
+    session.run(styleParagraphs(space().id, [get().id], { align: 'right' }, new Map([[get().id, [1]]])));
+    expect(box()[1]).toBeCloseTo(start[1]!, 6);
+    const [first, second] = lineStarts();
+    expect(first).toBeCloseTo(0, 6);
+    expect(second).toBeGreaterThan(0);
+  });
+
   it('paragraph attributes go to the chosen paragraphs, and follow breaks typed later', () => {
     const { session, space, get } = setup('area', 'one\ntwo\nthree');
     session.run(styleParagraphs(space().id, [get().id], { align: 'center' }, new Map([[get().id, [1]]])));

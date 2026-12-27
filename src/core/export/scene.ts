@@ -377,7 +377,10 @@ export function isPlainPointText(node: TextNode): boolean {
   const only = node.appearance.items.length === 1 ? node.appearance.items[0] : undefined;
   if (node.kind !== 'point' || !only || only.kind !== 'fill' || only.modifiers.length > 0 || only.visible === false) return false;
   const plainParagraphs = (node.paragraphs ?? []).every((p) => !p || Object.entries(p).every(([k, v]) => v === undefined || (k === 'align' && (v === 'left' || v === 'center' || v === 'right')) || (k === 'hyphenate' && v === false) || ((k === 'indentLeft' || k === 'indentRight' || k === 'indentFirst' || k === 'spaceBefore' || k === 'spaceAfter') && v === 0)));
-  return plainParagraphs && node.story.every((r) => isLiveTextStyle(r.style));
+  // A live <text> hangs every line from one x, so it cannot hold lines with different alignments.
+  const lineCount = node.story.map((r) => r.text).join('').split('\n').length;
+  const oneAlignment = new Set(Array.from({ length: lineCount }, (_, i) => node.paragraphs?.[i]?.align ?? 'left')).size === 1;
+  return plainParagraphs && oneAlignment && node.story.every((r) => isLiveTextStyle(r.style));
 }
 
 /** The text as `<text>` lines when it is plain point text; null when only outlines can draw it faithfully. */

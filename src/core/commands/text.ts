@@ -5,7 +5,7 @@ import type { Document, GroupNode, LayerChild, ParagraphStyle, PathTextOptions, 
 import { editParagraphs, replaceRange, styleAll, styleRange } from '../text/edit';
 import { textGeometry } from '../text/geometry';
 import { outlineText } from '../text/outline';
-import { plainText } from '../text/layout';
+import { layoutText, plainText } from '../text/layout';
 import type { Command } from './command';
 import { rewarpText } from '../geometry/distort';
 import { patchNode, replaceNode } from './node';
@@ -59,6 +59,8 @@ export const styleParagraphs = (spaceId: string, ids: readonly string[], patch: 
     for (const id of ids) {
       const node = textOf(space, id);
       if (!node) continue;
+      const leftEdge = () => layoutText({ story: node.story as TextRun[], paragraphs: (node.paragraphs ?? []) as ParagraphStyle[], kind: 'point' }).bounds.minX;
+      const before = node.kind === 'point' && 'align' in patch ? leftEdge() : null;
       const count = plainText(node.story as TextRun[]).split('\n').length;
       const list = (node.paragraphs ?? []) as ParagraphStyle[];
       const next = Array.from({ length: Math.max(count, list.length) }, (_, i) => ({ ...(list[i] ?? {}) }));
@@ -71,6 +73,12 @@ export const styleParagraphs = (spaceId: string, ids: readonly string[], patch: 
         }
       }
       node.paragraphs = next as Draft<ParagraphStyle[]>;
+      // Changing the alignment moves the lines inside the block, never the object: the anchor makes up the difference.
+      if (before !== null) {
+        const dx = before - leftEdge();
+        const [a, b, c, e, x, y] = node.transform;
+        node.transform = [a, b, c, e, x + a * dx, y + b * dx];
+      }
     }
   },
 });

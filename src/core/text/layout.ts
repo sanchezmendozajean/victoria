@@ -218,6 +218,8 @@ export function layoutText(input: LayoutInput): TextLayout {
   const frameRight = area ? Math.max(...allPoints.map((p) => p.x)) : 0;
   let overflowAt: number | null = null;
   let missingFont = false;
+  // Point text: where each line sits relative to its anchor (0 left, 0.5 centre, 1 right) and its first decoration.
+  const placement: { factor: number; decoration: number }[] = [];
 
   // Paragraphs split on newlines (on-path text is a single line: a newline reads as a space).
   const paragraphs: Char[][] = [[]];
@@ -375,6 +377,7 @@ export function layoutText(input: LayoutInput): TextLayout {
       const startX = area ? (alignKind === 'center' ? x0 + (x1 - x0 - used) / 2 : alignKind === 'right' ? x1 - used : x0) : alignKind === 'center' ? -width / 2 : alignKind === 'right' ? -width : 0;
 
       const lineIndex = lines.length;
+      placement.push({ factor: alignKind === 'center' ? 0.5 : alignKind === 'right' ? 1 : 0, decoration: decorations.length });
       let x = startX;
       let underline: { x: number; size: number; font: FontFace } | null = null;
       let strike: { x: number; size: number; font: FontFace } | null = null;
@@ -416,6 +419,8 @@ export function layoutText(input: LayoutInput): TextLayout {
     }
   }
 
+  if (input.kind === 'point') alignPointLines(lines, glyphs, decorations, placement);
+
   let minX = Infinity;
   let minY = Infinity;
   let maxX = -Infinity;
@@ -428,6 +433,25 @@ export function layoutText(input: LayoutInput): TextLayout {
   }
   const bounds = lines.length > 0 ? { minX, minY, maxX, maxY } : { minX: 0, minY: 0, maxX: 0, maxY: 0 };
   return { text, glyphs, lines, decorations, bounds, overflowAt, missingFont };
+}
+
+/**
+ * Point text is a block as wide as its longest line: every line is aligned inside it, and the alignment of the first
+ * paragraph says where the block hangs from the anchor. With one alignment for all this is the plain anchor rule.
+ */
+function alignPointLines(lines: LayoutLine[], glyphs: PlacedGlyph[], decorations: Decoration[], placement: readonly { factor: number; decoration: number }[]): void {
+  const widest = Math.max(0, ...lines.map((l) => l.width));
+  const left = -(placement[0]?.factor ?? 0) * widest;
+  lines.forEach((line, i) => {
+    const dx = left + (placement[i] as { factor: number }).factor * (widest - line.width) - line.x;
+    if (Math.abs(dx) < 1e-9) return;
+    line.x += dx;
+    for (const g of glyphs) if (g.line === line.index) g.x += dx;
+    for (const d of decorations.slice((placement[i] as { decoration: number }).decoration, placement[i + 1]?.decoration)) {
+      d.x0 += dx;
+      d.x1 += dx;
+    }
+  });
 }
 
 function countSpaces(metrics: readonly Metrics[], from: number, to: number): number {

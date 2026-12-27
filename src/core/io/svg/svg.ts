@@ -560,6 +560,7 @@ function textNode(el: XmlElement, style: Style, ctx: Context, transform: Matrix)
     if (i < lines.length - 1) story.push({ text: '\n', style: { ...(line.runs[line.runs.length - 1]?.style ?? line.tail) } });
     if (Math.abs(line.x - x0) > 1e-3) warn(ctx, 'text-layout', 'line-offset');
   });
+  if (lines.some((l) => l.anchor !== lines[0]?.anchor)) warn(ctx, 'text-layout', 'mixed-anchor');
   const node = createText(ctx.ids, { kind: 'point' }, story);
   node.transform = multiply(transform, translation(x0, y0));
   if (lines.some((l) => l.anchor !== 'start')) node.paragraphs = lines.map((l) => ({ align: (l.anchor === 'middle' ? 'center' : l.anchor === 'end' ? 'right' : 'left') as ParagraphStyle['align'] }));
