@@ -755,7 +755,13 @@
 }
 .vc-propchip {
   display: inline-flex;
-  padding: 2px;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  /* As wide as the fx button, so the fields next to both line up. */
+  width: var(--h-control);
+  height: var(--h-control);
+  padding: 0;
   border: 1px solid var(--border);
   border-radius: 3px;
   background: transparent;
