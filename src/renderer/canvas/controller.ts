@@ -1005,6 +1005,8 @@ export class CanvasController implements ToolHost, CanvasApi {
   private onKeyDown(e: KeyboardEvent): void {
     if (this.isTyping(e)) return;
     if (e.key === ' ' && !e.ctrlKey && !e.metaKey && !e.altKey) {
+      // In a dialog Space presses the focused button, as in any window.
+      if (e.target instanceof Element && e.target.closest('[role="dialog"], [role="alertdialog"]')) return;
       e.preventDefault(); // Space is "hand", not "press the focused button"
       const gesture = this.activeGestureTool;
       if (gesture?.wantsSpace?.()) {

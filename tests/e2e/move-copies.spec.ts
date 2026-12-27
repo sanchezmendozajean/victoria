@@ -71,3 +71,19 @@ test('Mover: Rotación turns the selection about its centre', async () => {
   expect(await read('field-h')).toBeCloseTo(w, 1);
   await ctx.app.close();
 });
+
+test('Mover: Space presses the focused button', async () => {
+  const ctx = await launchApp();
+  const { page } = ctx;
+  await ctx.app.evaluate(({ dialog }, f) => {
+    dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [f] });
+  }, path.join(__dirname, '../../samples/demo.vict'));
+  await page.keyboard.press('Control+o');
+  await page.waitForTimeout(800);
+  await page.keyboard.press('Control+a');
+  await page.keyboard.press('Enter');
+  await page.getByTestId('transform-ok').focus();
+  await page.keyboard.press(' ');
+  await expect(page.getByTestId('transform-dialog')).toHaveCount(0);
+  await ctx.app.close();
+});
