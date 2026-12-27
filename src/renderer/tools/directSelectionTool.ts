@@ -24,12 +24,9 @@ import {
   translation,
   visibleLeafIds,
   withAnchors,
-  snapPoint,
   objectAnchorPoints,
-  snapToPaths,
   segmentsOf,
   type Segment,
-  type SnapLine,
   type Anchor,
   type Matrix,
   type Node,
@@ -43,7 +40,7 @@ import { constrainTo45 } from './boxGeometry';
 import { DIRECT_ANCHOR_CURSOR, DIRECT_CURSOR } from './cursors';
 import { createWidgetDrag } from './widgetDrag';
 import { framesNear } from './pathHits';
-import { boxOf, currentSelection, dragged, selectedTopLevel, snapDelta } from './shared';
+import { boxOf, currentSelection, dragged, selectedTopLevel, snapDelta, snapDraggedPoint } from './shared';
 import type { CanvasPointerEvent, Tool, ToolHost, ToolKeyEvent } from './types';
 
 const PICK_PX = 5;
@@ -343,65 +340,10 @@ export function createDirectSelectionTool(id: 'tool-direct-select' | 'tool-group
     return out;
   }
 
-  /** Snaps a point dragged by the pointer to guides, the grid, artboards, other objects and the anchors of `snapPoints`. */
   function snapDragged(host: ToolHost, point: Vec2, exclude: ReadonlySet<string>, snapPoints: Vec2[] | null, snapSegments: readonly Segment[] = []): Vec2 {
-    // Snapping onto an anchor (cursor over it) always works; aligning to anchors axis by axis is a smart-guides thing.
-    anchorSnapped = false;
-    const smart = host.snapSources(exclude);
-    const sources = { ...smart, anchors: smart.objects ? snapPoints : null };
-    const hasSources = !!(sources.guides?.length || sources.grid || sources.artboards?.length || sources.objects || sources.anchors?.length);
-    if (!hasSources && !snapPoints?.length) {
-      host.setSnapLines(null);
-      return point;
-    }
-    // An anchor within reach (as a point, not axis by axis) wins: the dragged point lands exactly on it, as Illustrator
-    // does. Axis by axis, a nearer edge or centre on one axis would leave it beside the anchor instead.
-    let nearest: Vec2 | null = null;
-    let best = host.pickTolerance;
-    for (const q of snapPoints ?? []) {
-      const d = Math.hypot(q.x - point.x, q.y - point.y);
-      if (d <= best) {
-        best = d;
-        nearest = q;
-      }
-    }
-    if (nearest) {
-      anchorSnapped = true;
-      host.setSnapLines(
-        smart.objects
-          ? [
-              { axis: 'x', value: nearest.x, kind: 'anchor', from: nearest.y, to: nearest.y, label: 'anchor' },
-              { axis: 'y', value: nearest.y, kind: 'anchor', from: nearest.x, to: nearest.x, label: null },
-            ]
-          : null,
-      );
-      return { ...nearest };
-    }
-    if (!hasSources) {
-      host.setSnapLines(null);
-      return point;
-    }
-    const snapped = snapPoint(point, sources, host.pickTolerance);
-    let target = { x: point.x + snapped.dx, y: point.y + snapped.dy };
-    const lines: SnapLine[] = [...snapped.lines];
-    // Smart guides also pull the point onto the outline of another object: onto its crossing with the axis it already
-    // aligned on (an intersection) or, with no other snap, onto the nearest point of the outline.
-    const space = host.space;
-    if (space && sources.objects) {
-      const alignedX = snapped.lines.find((l) => l.axis === 'x');
-      const alignedY = snapped.lines.find((l) => l.axis === 'y');
-      if (!(alignedX && alignedY)) {
-        const line = alignedX ? { axis: 'x' as const, value: alignedX.value } : alignedY ? { axis: 'y' as const, value: alignedY.value } : undefined;
-        const onPath = snapToPaths(space, target, exclude, host.pickTolerance, line, snapSegments);
-        if (onPath) {
-          const kind = line ? 'intersection' : 'path';
-          lines.push({ axis: 'x', value: onPath.x, kind, from: onPath.y, to: onPath.y, label: kind });
-          target = onPath;
-        }
-      }
-    }
-    host.setSnapLines(lines.length > 0 ? lines : null);
-    return target;
+    const result = snapDraggedPoint(host, point, exclude, snapPoints, snapSegments);
+    anchorSnapped = result.onAnchor;
+    return result.point;
   }
 
   function drag(event: CanvasPointerEvent, host: ToolHost, s: Extract<State, { kind: 'drag' }>): void {

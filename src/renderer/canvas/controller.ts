@@ -907,7 +907,7 @@ export class CanvasController implements ToolHost, CanvasApi {
     const event = this.toEvent(e);
 
     const viewTool = e.button === 1 || this.spaceHeld || this.tool.id === 'tool-hand' || this.tool.id === 'tool-zoom';
-    if (e.button === 0 && !viewTool) {
+    if (e.button === 0 && !viewTool && !this.tool.ignoresGuides) {
       const guide = this.nearestGuide(event.screen);
       if (guide) {
         this.guideDrag = { id: guide.id, orientation: guide.orientation, position: guide.position, fromRuler: false };
@@ -938,7 +938,7 @@ export class CanvasController implements ToolHost, CanvasApi {
       this.updateCursor();
       return;
     }
-    const guide = this.nearestGuide(event.screen);
+    const guide = this.currentTool().ignoresGuides ? null : this.nearestGuide(event.screen);
     if (guide?.id !== this.hoveredGuideId) {
       this.hoveredGuideId = guide?.id ?? null;
       this.invalidate('overlay');

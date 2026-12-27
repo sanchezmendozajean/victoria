@@ -152,7 +152,7 @@ Clic sobre un segmento o nodo divide el trazado ahí (dos nodos superpuestos).
 
 ## Rotar (R), Reflejar (O), Escala (S)
 
-- Clic = fijar punto de origen (cruz azul). Arrastrar = transformar. **Alt+clic** = origen + diálogo numérico. **Enter** o doble clic en la herramienta = diálogo con "Copiar" y "Previsualizar".
+- Clic = fijar punto de origen (cruz azul); la cruz también se puede arrastrar. El origen se ajusta a los nodos (también los de la selección), las guías y las guías inteligentes, y con estas herramientas un clic sobre una guía no la mueve. Arrastrar fuera de la cruz = transformar, alrededor de un punto que no cambia durante el gesto. **Alt+clic** = origen + diálogo numérico. **Enter** o doble clic en la herramienta = diálogo con "Copiar" y "Previsualizar".
 - Mayús restringe a 45° / proporcional.
 
 ## Transformación libre (E)

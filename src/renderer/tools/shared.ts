@@ -5,6 +5,8 @@ import {
   selectionBounds,
   snapPoint,
   snapRect,
+  snapToPaths,
+  type Segment,
   type Matrix,
   type Rect,
   type Selection,
@@ -89,6 +91,69 @@ export function snapTo(host: ToolHost, p: Vec2, exclude: ReadonlySet<string> = n
   const result = snapPoint(p, sources, host.pickTolerance);
   host.setSnapLines(result.lines.length > 0 ? (result.lines as SnapLine[]) : null);
   return { x: p.x + result.dx, y: p.y + result.dy };
+}
+
+/**
+ * Snaps a point dragged by the pointer to guides, the grid, artboards, other objects and the anchors of `snapPoints`;
+ * `onAnchor` says it landed exactly on one of them. Shows the guides.
+ */
+export function snapDraggedPoint(
+  host: ToolHost,
+  point: Vec2,
+  exclude: ReadonlySet<string>,
+  snapPoints: readonly Vec2[] | null,
+  snapSegments: readonly Segment[] = [],
+): { point: Vec2; onAnchor: boolean } {
+  const smart = host.snapSources(exclude);
+  const sources = { ...smart, anchors: smart.objects ? snapPoints : null };
+  const hasSources = !!(sources.guides?.length || sources.grid || sources.artboards?.length || sources.objects || sources.anchors?.length);
+  // An anchor within reach (as a point, not axis by axis) wins: the dragged point lands exactly on it, as Illustrator
+  // does. Axis by axis, a nearer edge or centre on one axis would leave it beside the anchor instead.
+  let nearest: Vec2 | null = null;
+  let best = host.pickTolerance;
+  for (const q of snapPoints ?? []) {
+    const d = Math.hypot(q.x - point.x, q.y - point.y);
+    if (d <= best) {
+      best = d;
+      nearest = q;
+    }
+  }
+  if (nearest) {
+    host.setSnapLines(
+      smart.objects
+        ? [
+            { axis: 'x', value: nearest.x, kind: 'anchor', from: nearest.y, to: nearest.y, label: 'anchor' },
+            { axis: 'y', value: nearest.y, kind: 'anchor', from: nearest.x, to: nearest.x, label: null },
+          ]
+        : null,
+    );
+    return { point: { ...nearest }, onAnchor: true };
+  }
+  if (!hasSources) {
+    host.setSnapLines(null);
+    return { point, onAnchor: false };
+  }
+  const snapped = snapPoint(point, sources, host.pickTolerance);
+  let target = { x: point.x + snapped.dx, y: point.y + snapped.dy };
+  const lines: SnapLine[] = [...snapped.lines];
+  // Smart guides also pull the point onto the outline of another object: onto its crossing with the axis it already
+  // aligned on (an intersection) or, with no other snap, onto the nearest point of the outline.
+  const space = host.space;
+  if (space && sources.objects) {
+    const alignedX = snapped.lines.find((l) => l.axis === 'x');
+    const alignedY = snapped.lines.find((l) => l.axis === 'y');
+    if (!(alignedX && alignedY)) {
+      const line = alignedX ? { axis: 'x' as const, value: alignedX.value } : alignedY ? { axis: 'y' as const, value: alignedY.value } : undefined;
+      const onPath = snapToPaths(space, target, exclude, host.pickTolerance, line, snapSegments);
+      if (onPath) {
+        const kind = line ? 'intersection' : 'path';
+        lines.push({ axis: 'x', value: onPath.x, kind, from: onPath.y, to: onPath.y, label: kind });
+        target = onPath;
+      }
+    }
+  }
+  host.setSnapLines(lines.length > 0 ? lines : null);
+  return { point: target, onAnchor: false };
 }
 
 /** Gives a freshly created object the look of the next objects (the current fill and stroke). */

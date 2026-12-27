@@ -136,6 +136,8 @@ export interface Tool {
   readonly gestureKeys?: boolean;
   /** A key was released (Space during a drag). */
   onKeyUp?(key: string, host: ToolHost): void;
+  /** True when presses on a guide belong to the tool (the pivot lands on it) instead of dragging the guide. */
+  readonly ignoresGuides?: boolean;
   /** The pointer left the canvas. */
   onLeave?(host: ToolHost): void;
   /** Aborts a gesture in progress (window lost focus, tool switched). */
