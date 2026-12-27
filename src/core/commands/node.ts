@@ -535,6 +535,38 @@ export const editPaths = (spaceId: string, edits: readonly PathEdit[], label = '
   },
 });
 
+/** One cut path: the open pieces that take its place. */
+export interface PathSplit {
+  pathId: string;
+  pieces: ReadonlyArray<{ id: string; anchors: Anchor[] }>;
+}
+
+/**
+ * Replaces paths by their open pieces (Scissors, cut at anchors) as one history step. Live shapes are
+ * converted first; the pieces of a compound's sub-path stay inside the compound, as in Illustrator.
+ */
+export const splitPaths = (spaceId: string, splits: readonly PathSplit[]): Command => ({
+  label: 'path.cut',
+  spaceId,
+  apply: (d) => {
+    const space = findSpace(d, spaceId);
+    if (!space) return;
+    for (const { pathId, pieces } of splits) {
+      convertShapeInDraft(space, pathId);
+      const frame = pathFrameOf(space, pathId);
+      if (!frame) continue;
+      const nodes: PathNode[] = pieces.map((piece) => ({ ...(deepClone(frame.path) as PathNode), id: piece.id, closed: false, anchors: piece.anchors }));
+      const owner = frame.owner;
+      if (owner.type === 'compound') {
+        owner.children.splice(owner.children.findIndex((p) => p.id === pathId), 1, ...nodes);
+      } else {
+        const found = locateNode(space, pathId);
+        if (found) found.siblings.splice(found.index, 1, ...(nodes as DraftChild[]));
+      }
+    }
+  },
+});
+
 /**
  * Alt+drag: inserts each clone right above its original (same container) with `matrix` already applied.
  * `clones[i]` is the copy of `ids[i]` (made with `cloneNodes`, so it has fresh ids).

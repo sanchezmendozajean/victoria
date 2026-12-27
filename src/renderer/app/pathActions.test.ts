@@ -129,6 +129,35 @@ describe('convert and cut at anchors', () => {
   });
 });
 
+describe('cut at anchors inside a compound path', () => {
+  const addCompound = () => {
+    const a = createPath(ids, pts([0, 0], [10, 0], [10, 10]), true);
+    const b = createPath(ids, pts([20, 0], [30, 0], [40, 0]), false);
+    const node = createCompound(ids, [a, b]);
+    session.run(addNode(space().id, layerId(), node));
+    return { a, b, node };
+  };
+  const subs = () => (children()[0] as CompoundNode).children;
+
+  it('opens a closed sub-path and splits an open one, all inside the compound, in one undo step', () => {
+    const { a, b, node } = addCompound();
+    session.select(withAnchors(selectOnly(space().id, [node.id]), { [a.id]: [1], [b.id]: [1] }));
+    const before = session.historyLength;
+    actions.cutAtSelectedAnchors();
+    expect(children()).toHaveLength(1);
+    expect(subs().map((p) => [p.closed, p.anchors.length])).toEqual([
+      [false, 4],
+      [false, 2],
+      [false, 2],
+    ]);
+    expect(new Set(subs().map((p) => p.id)).size).toBe(3);
+    expect(session.selection.ids).toEqual([node.id]);
+    expect(session.historyLength).toBe(before + 1);
+    session.undo();
+    expect(subs()).toHaveLength(2);
+  });
+});
+
 describe('Join (Ctrl+J)', () => {
   it('closes a single selected open path', () => {
     const p = addPath(pts([0, 0], [10, 0], [10, 10]));

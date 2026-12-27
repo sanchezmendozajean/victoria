@@ -1,13 +1,14 @@
 import {
   convertToCorner,
+  editPaths,
   emptySelection,
   insertAnchor,
   moveHandle,
   removeAnchors,
-  removeNodes,
   selectOnly,
   setPathAnchors,
   smoothAnchor,
+  type DocumentSession,
   type PathFrame,
   type Vec2,
 } from '../../core';
@@ -27,6 +28,12 @@ function candidates(host: ToolHost, p: Vec2): PathFrame[] {
 
 function selectPath(host: ToolHost, f: PathFrame): void {
   if (host.space) host.session?.select(selectOnly(host.space.id, [f.owner.id]));
+}
+
+/** Removes a path left with too few anchors. Inside a compound only that sub-path goes, unless it was the last one. */
+export function removeSubPath(session: DocumentSession, spaceId: string, f: PathFrame): void {
+  const emptiesOwner = f.owner.type !== 'compound' || f.owner.children.length === 1;
+  session.run(editPaths(spaceId, [{ pathId: f.path.id, anchors: null }]), emptiesOwner ? emptySelection(spaceId) : selectOnly(spaceId, [f.owner.id]));
 }
 
 /** Handles and anchors of the selected paths, in the style of Direct Selection. */
@@ -202,7 +209,7 @@ export function createAnchorDeleteTool(): Tool {
       if (!editable) return;
       const next = removeAnchors(editable.path.anchors, [hit.index]);
       if (next) session.run(setPathAnchors(space.id, editable.path.id, next, key), selectOnly(space.id, [editable.owner.id]));
-      else session.run(removeNodes(space.id, [editable.owner.id]), emptySelection(space.id));
+      else removeSubPath(session, space.id, editable);
     },
     onPointerMove(event, host) {
       const next = !!anchorAt(host, candidates(host, event.doc), event.doc);

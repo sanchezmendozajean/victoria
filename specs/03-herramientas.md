@@ -233,7 +233,7 @@ Reglas de comportamiento que la spec no cubría y que se implementaron como lo h
 - **Cerrar**: clic sobre el primer ancla (cursor ○, con al menos 2 anclas) cierra y termina el trazado. Arrastrar al cerrar da al primer ancla manejadores simétricos (suave); con Alt solo gira el de salida. Cerrar es un solo paso de deshacer.
 - **Terminar abierto**: Esc, Intro, Ctrl+clic en vacío o cambiar de herramienta. Un trazado de un solo ancla se descarta al terminar.
 - **Continuar**: clic sobre el extremo de cualquier trazado abierto (visible y desbloqueado) lo continúa; si es su primer ancla, el trazado se invierte. Clic sobre el extremo de *otro* trazado abierto mientras se dibuja los **une** y termina.
-- **Añadir/eliminar automático**: solo actúa sobre trazados **seleccionados** (segmento: «+»; ancla: «−»). Sobre una forma viva la convierte en trazado en el mismo paso. Opcional en Preferencias (Ctrl+K).
+- **Añadir/eliminar automático**: solo actúa sobre trazados **seleccionados**, incluidas las partes de un trazado compuesto (segmento: «+»; ancla: «−»). Si una parte queda con menos de dos anclas desaparece solo esa parte. Sobre una forma viva la convierte en trazado en el mismo paso. Opcional en Preferencias (Ctrl+K).
 - **Ctrl** = Selección directa para ese clic; **Alt sobre un ancla** = Convertir punto de ancla para ese clic.
 - Cursores: pluma plana mientras se dibuja; «*» (nuevo), «/» (continuar), «○» (cerrar), «+», «−», «^» (convertir; también al pasar sobre el último ancla).
 
@@ -243,7 +243,7 @@ Reglas de comportamiento que la spec no cubría y que se implementaron como lo h
 - Sobre una **forma viva** convierten a trazado **sin aviso** y en el mismo paso de deshacer (el aviso de «convertir» es de Selección directa).
 - Eliminar ancla conserva los manejadores de los vecinos (no «reajusta» la curva); un trazado que queda con menos de 2 anclas desaparece.
 - Convertir: clic en ancla suave → esquina; arrastrar desde un ancla → suave con manejadores simétricos; arrastrar un manejador lo mueve de forma independiente y deja el ancla en esquina.
-- Tijeras: un trazado abierto cortado en un ancla interior (o dentro de un segmento) da dos trazados con anclas coincidentes; uno cerrado da un trazado abierto con las dos anclas del corte. Cortar un ancla extremo no hace nada.
+- Tijeras: un trazado abierto cortado en un ancla interior (o dentro de un segmento) da dos trazados con anclas coincidentes; uno cerrado da un trazado abierto con las dos anclas del corte. Cortar un ancla extremo no hace nada. En un trazado compuesto (con Tijeras o «Cortar en ancla») las partes cortadas siguen dentro del compuesto, que queda seleccionado.
 
 ### Curvatura
 

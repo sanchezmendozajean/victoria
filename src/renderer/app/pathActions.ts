@@ -9,14 +9,14 @@ import {
   anchorsInFrame,
   pathFrameOf,
   removeAnchors,
-  replaceNodes,
   selectOnly,
   selectedAnchorIndices,
   splitAtAnchors,
+  splitPaths,
   type Anchor,
   type PathEdit,
   type PathFrame,
-  type PathNode,
+  type PathSplit,
   type Selection,
   type Space,
   type Vec2,
@@ -80,38 +80,19 @@ export function convertSelectedAnchors(kind: 'corner' | 'smooth'): void {
 export function cutAtSelectedAnchors(): void {
   const c = actionContext();
   if (!c) return;
-  const targets = anchorTargets(c).filter((x) => x.frame.owner.type === 'path' || x.frame.live);
-  if (targets.length === 0) return;
-  const ready: Array<{ id: string; nodes: PathNode[] }> = [];
-  const converts: PathEdit[] = [];
-  const kept: string[] = [];
-  for (const { frame, indices } of targets) {
-    const base = frame.live ? frame.path : (frame.owner as PathNode);
+  const splits: PathSplit[] = [];
+  const kept = new Set<string>();
+  for (const { frame, indices } of anchorTargets(c)) {
     const pieces = splitAtAnchors(frame.path.anchors, frame.path.closed, indices);
     if (pieces.length === 1 && !frame.path.closed) continue;
-    if (frame.live) converts.push({ pathId: frame.path.id, anchors: frame.path.anchors, closed: frame.path.closed });
-    const nodes: PathNode[] = pieces.map((anchors, i) => ({
-      ...(i === 0 ? deepClone(base) : { ...deepClone(base), id: c.session.ids() }),
-      type: 'path' as const,
-      closed: false,
-      anchors,
-    }));
-    ready.push({ id: frame.owner.id, nodes });
-    kept.push(...nodes.map((n) => n.id));
+    const split = { pathId: frame.path.id, pieces: pieces.map((anchors, i) => ({ id: i === 0 ? frame.path.id : c.session.ids(), anchors })) };
+    splits.push(split);
+    // A compound stays selected as one object; standalone paths select every piece.
+    if (frame.owner.type === 'compound') kept.add(frame.owner.id);
+    else for (const piece of split.pieces) kept.add(piece.id);
   }
-  if (ready.length === 0) return;
-  // One step: convert live shapes first, then replace each path by its pieces.
-  c.session.run(
-    {
-      label: 'path.cut',
-      spaceId: c.space.id,
-      apply: (d) => {
-        editPaths(c.space.id, converts).apply(d);
-        replaceNodes(c.space.id, ready).apply(d);
-      },
-    },
-    selectOnly(c.space.id, kept),
-  );
+  if (splits.length === 0) return;
+  c.session.run(splitPaths(c.space.id, splits), selectOnly(c.space.id, [...kept]));
 }
 
 /** Distance between two points. */

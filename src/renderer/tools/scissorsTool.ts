@@ -1,5 +1,5 @@
-import { cutPath, replaceNode, selectOnly, type PathNode } from '../../core';
-import { anchorAt, editableFrame, framesNear, segmentAt, selectedFrames } from './pathHits';
+import { cutPath, selectOnly, splitPaths } from '../../core';
+import { anchorAt, framesNear, segmentAt, selectedFrames } from './pathHits';
 import type { Tool, ToolHost } from './types';
 
 /**
@@ -8,9 +8,9 @@ import type { Tool, ToolHost } from './types';
  */
 export function createScissorsTool(): Tool {
   const targets = (host: ToolHost, p: { x: number; y: number }) => {
-    const near = framesNear(host, p).filter((f) => f.owner.type === 'path' || f.live);
+    const near = framesNear(host, p);
     const ids = new Set(near.map((f) => f.path.id));
-    return [...selectedFrames(host).filter((f) => (f.owner.type === 'path' || f.live) && !ids.has(f.path.id)), ...near];
+    return [...selectedFrames(host).filter((f) => !ids.has(f.path.id)), ...near];
   };
 
   return {
@@ -25,25 +25,12 @@ export function createScissorsTool(): Tool {
       const segment = anchor ? null : segmentAt(host, frames, event.doc);
       const hit = anchor?.frame ?? segment?.frame;
       if (!hit) return;
-      const key = host.gestureKey();
-      const editable = editableFrame(host, hit, key);
-      if (!editable || editable.owner.type !== 'path') return;
-      const parts = cutPath(editable.path.anchors, editable.path.closed, anchor ? { anchor: anchor.index } : { segment: (segment as NonNullable<typeof segment>).segment, t: (segment as NonNullable<typeof segment>).t });
+      const parts = cutPath(hit.path.anchors, hit.path.closed, anchor ? { anchor: anchor.index } : { segment: (segment as NonNullable<typeof segment>).segment, t: (segment as NonNullable<typeof segment>).t });
       if (!parts) return;
-      const original = editable.owner as PathNode;
-      const nodes: PathNode[] = parts.map((anchors, i) => ({
-        ...(i === 0 ? original : { ...JSON.parse(JSON.stringify(original)), id: session.ids() }),
-        type: 'path',
-        closed: false,
-        anchors,
-      }));
-      session.run(
-        replaceNode(space.id, original.id, nodes),
-        selectOnly(
-          space.id,
-          nodes.map((n) => n.id),
-        ),
-      );
+      const pieces = parts.map((anchors, i) => ({ id: i === 0 ? hit.path.id : session.ids(), anchors }));
+      // A compound stays selected as one object; standalone paths select every piece.
+      const picked = hit.owner.type === 'compound' ? [hit.owner.id] : pieces.map((n) => n.id);
+      session.run(splitPaths(space.id, [{ pathId: hit.path.id, pieces }]), selectOnly(space.id, picked));
     },
 
     onPointerMove(event, host) {

@@ -21,7 +21,7 @@ import {
   type Vec2,
 } from '../../core';
 import { constrainTo45 } from './boxGeometry';
-import { createConvertTool } from './anchorTools';
+import { createConvertTool, removeSubPath } from './anchorTools';
 import { penCursor, type PenBadge } from './cursors';
 import { createDirectSelectionTool } from './directSelectionTool';
 import { anchorAt, editableFrame, endpointAt, framesNear, pickRadius, segmentAt, selectedFrames, toLocalPoint, toWorldPoint } from './pathHits';
@@ -199,9 +199,9 @@ export function createPenTool(): Tool {
       if (endpointAt(host, p, f.path.id)) return 'continue';
       return 'none';
     }
-    const frames = selectedFrames(host).filter((x) => !x.live || x.owner.type === 'shape');
+    const frames = selectedFrames(host);
     const anchor = anchorAt(host, frames, p);
-    overAnchor = !!anchor || !!anchorAt(host, selectedFrames(host), p);
+    overAnchor = !!anchor;
     if (endpointAt(host, p)) return 'continue';
     if (autoAddDelete() && anchor) return 'delete';
     if (autoAddDelete() && segmentAt(host, frames, p)) return 'add';
@@ -266,7 +266,7 @@ export function createPenTool(): Tool {
         return;
       }
       if (autoAddDelete()) {
-        const selected = selectedFrames(host).filter((x) => x.owner.type === 'path' || x.live);
+        const selected = selectedFrames(host);
         const anchor = anchorAt(host, selected, event.doc);
         const key = host.gestureKey();
         if (anchor) {
@@ -274,7 +274,7 @@ export function createPenTool(): Tool {
           if (!editable) return;
           const next = removeAnchors(editable.path.anchors, [anchor.index]);
           if (next) session.run(setPathAnchors(space.id, editable.path.id, next, key));
-          else session.run(removeNodes(space.id, [editable.owner.id]), emptySelection(space.id));
+          else removeSubPath(session, space.id, editable);
           return;
         }
         const segment = segmentAt(host, selected, event.doc);
