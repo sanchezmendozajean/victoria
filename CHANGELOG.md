@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.2.7 — Espacio en los diálogos y campos alineados
+- **Propiedades › Apariencia**: los campos de grosor y opacidad quedan juntos a sus botones, alineados a la izquierda.
+- **Diálogos**: la barra espaciadora pulsa el botón que tiene el foco. Antes se reservaba siempre para la herramienta Mano, también con un diálogo abierto.
+
 ## 1.2.6 — Exportación fiel de trazos, Inclinar y Extensión de sombras
 - **Exportar e imprimir**: los trazos de objetos escalados salen con el grosor que se ve en el lienzo (PDF, SVG, PNG e impresión). Antes se reducían o ampliaban con la escala del objeto; un borde de 6 pt en un logo al 16 % salía de 1 pt. Al abrir un SVG con objetos escalados, el grosor del trazo se toma también como medida de la página.
 - **Relleno y trazo**: el cuadradito de «por defecto» ahora muestra el **último color usado** y al hacer clic pinta con él el relleno o trazo activo. Los colores por defecto siguen en la tecla **D**.
