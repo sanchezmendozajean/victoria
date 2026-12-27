@@ -776,6 +776,22 @@ describe('Selection tool · snap to point while dragging an object', () => {
     expect(nodeY(t, a.id)).toBe(140);
   });
 
+  it('an Alt+drag copy snaps to the anchors of the original, which stays put (also with Alt pressed mid-drag)', () => {
+    const { t, tool } = setup();
+    const a = t.rect(0, 0); // corners (0,0)…(100,100)
+    click(tool, t, 50, 50);
+    tool.onPointerDown(ev(50, 50), t.host);
+    tool.onPointerMove(ev(200, 30), t.host);
+    tool.onPointerMove(ev(101, 2, { altKey: true }), t.host); // over the original's top right corner
+    expect(tool.cursor(true)).toBe(ANCHOR_SNAP_CURSOR);
+    tool.onPointerUp(ev(101, 2, { altKey: true }), t.host);
+    const copyId = selectedIds(t)[0]!;
+    expect(copyId).not.toBe(a.id);
+    expect(nodeX(t, copyId)).toBe(50); // (50, 50) landed on (100, 0)
+    expect(nodeY(t, copyId)).toBe(-50);
+    expect(nodeX(t, a.id)).toBe(0);
+  });
+
   it('also snaps to the corners of a clipping mask', () => {
     const { t, tool } = setup();
     const a = t.rect(0, 0);
@@ -820,6 +836,32 @@ describe('Selection tool · cursor while dragging a clipped tile', () => {
 
 describe('Selection tool · Ctrl let go in the middle of a drag by an anchor', () => {
   const key = (k: string) => ({ key: k, shiftKey: false, altKey: false, ctrlKey: k === 'Control', metaKey: false });
+
+  for (const [name, make] of [
+    ['a live rectangle', (t: ReturnType<typeof createTestHost>) => t.rect(0, 0, 100, 100)],
+    ['a path', (t: ReturnType<typeof createTestHost>) => t.path([cornerAnchor({ x: 0, y: 0 }), cornerAnchor({ x: 100, y: 0 }), cornerAnchor({ x: 100, y: 100 }), cornerAnchor({ x: 0, y: 100 })])],
+  ] as const) {
+    it(`then Alt: the copy of ${name} snaps to the corners of the original and the arrow turns white`, async () => {
+      const { t, tool } = setup();
+      const a = make(t);
+      click(tool, t, 50, 50);
+      tool.onKeyDown?.(key('Control'), t.host);
+      tool.onPointerDown(ev(0, 0, { ctrlKey: true }), t.host); // taken by its corner
+      tool.onPointerMove(ev(100, 40, { ctrlKey: true }), t.host);
+      await Promise.resolve();
+      tool.onKeyUp?.('Control', t.host);
+      tool.onPointerMove(ev(200, 60), t.host);
+      tool.onPointerMove(ev(150, 40, { altKey: true }), t.host);
+      expect(tool.cursor(true)).toBe(SELECT_CURSOR);
+      tool.onPointerMove(ev(101, 2, { altKey: true }), t.host); // over the original's top right corner
+      expect(tool.cursor(true)).toBe(ANCHOR_SNAP_CURSOR);
+      tool.onPointerUp(ev(101, 2, { altKey: true }), t.host);
+      const copyId = selectedIds(t)[0]!;
+      expect(copyId).not.toBe(a.id);
+      expect(nodeX(t, copyId) - nodeX(t, a.id)).toBeCloseTo(100, 9);
+      expect(nodeY(t, copyId) - nodeY(t, a.id)).toBeCloseTo(0, 9);
+    });
+  }
 
   it('the arrow goes back to the Selection one (white only on an anchor) and the object keeps moving from the anchor it was taken by', () => {
     const { t, tool } = setup();

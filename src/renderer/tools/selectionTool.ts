@@ -57,7 +57,7 @@ import { isolatedCompound, pickedSubPaths, subPathAt, subPathSelection, subPaths
 type State =
   | { kind: 'idle' }
   | { kind: 'press'; screen: Vec2; doc: Vec2; target: Node | null; wasSelected: boolean; shift: boolean; alt: boolean }
-  | { kind: 'move'; doc: Vec2; ids: string[]; bounds: Rect; key: string; applied: Vec2; originals: string[]; duplicated: boolean; /** Anchors of the other objects, read on the first move. */ anchorPoints?: Vec2[] }
+  | { kind: 'move'; doc: Vec2; ids: string[]; bounds: Rect; key: string; applied: Vec2; originals: string[]; duplicated: boolean; /** Anchors to snap to, read once: those of the other objects, and for a copy also the originals'. */ anchorPoints?: Vec2[]; copyAnchorPoints?: Vec2[] }
   | { kind: 'scale'; handle: HandleId; box: OrientedBox; start: Vec2; ids: string[]; key: string; applied: Matrix }
   | { kind: 'rotate'; center: Vec2; start: Vec2; ids: string[]; key: string; applied: Matrix; angle: number; baseTheta: number }
   | { kind: 'marquee'; screen: Vec2; doc: Vec2; current: Vec2; shift: boolean };
@@ -174,9 +174,10 @@ export function createSelectionTool(id: ToolId = 'tool-select'): Tool {
     // pointer is over it, and the cursor turns white to say so. Shift (constrained angle) leaves it out.
     anchorSnapped = false;
     if (!event.shiftKey) {
-      s.anchorPoints ??= objectAnchorPoints(space, excluded(host, s.ids));
+      // With Alt the originals stay where they are, so their anchors are targets too (read before the copies exist).
+      const targets = copy ? (s.copyAnchorPoints ??= objectAnchorPoints(space, new Set())) : (s.anchorPoints ??= objectAnchorPoints(space, excluded(host, s.ids)));
       let best = host.pickTolerance;
-      for (const q of s.anchorPoints) {
+      for (const q of targets) {
         const d = Math.hypot(q.x - (s.doc.x + rawDelta.x), q.y - (s.doc.y + rawDelta.y));
         if (d <= best) {
           best = d;
