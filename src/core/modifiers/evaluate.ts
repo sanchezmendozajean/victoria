@@ -185,6 +185,9 @@ function visibleLeafShapes(node: Node, matrix: Matrix, out: BooleanShape[]): voi
   leafShapes(node, matrix, out);
 }
 
+/** Modifiers that cast something behind the object (the others change its shape or blur it). */
+const CAST_MODIFIERS = new Set(['drop-shadow', 'outer-glow']);
+
 export interface GroupPaint {
   /** Fills and strokes painted behind the group's content, as an object to paint. */
   below: Node | null;
@@ -222,16 +225,27 @@ function computeGroupPaint(node: Node & { type: 'group' | 'clipGroup' }): GroupP
   }
   if (subpaths.length === 0) return null;
   const split = Math.max(0, Math.min(items.length, node.appearance.contentIndex ?? items.length));
+  /** The silhouette of the content, never painted: something for effects to cast from. */
+  const content: (typeof items)[number] = { kind: 'fill', paint: { type: 'solid', color: { model: 'rgb', values: [0, 0, 0] } }, opacity: 1, modifiers: [], castOnly: true };
   const side = (kind: 'below' | 'above', part: typeof items): Node | null => {
     if (part.length === 0) return null;
-    // Only effects: the silhouette of the content is what they cast from.
-    const cast: typeof items = part.some((i) => i.kind !== 'modifier') ? [] : [{ kind: 'fill', paint: { type: 'solid', color: { model: 'rgb', values: [0, 0, 0] } }, opacity: 1, modifiers: [], castOnly: true }];
-    const base = { ...node, id: `${node.id}:${kind}`, transform: [1, 0, 0, 1, 0, 0] as Matrix, opacity: 1, blendMode: 'normal' as const, trace: undefined, appearance: { items: [...part, ...cast] } };
+    const painted = part.some((i) => i.kind !== 'modifier');
+    const base = { ...node, id: `${node.id}:${kind}`, transform: [1, 0, 0, 1, 0, 0] as Matrix, opacity: 1, blendMode: 'normal' as const, trace: undefined, appearance: { items: painted ? part : [...part, content] } };
     const children = subpaths.map((s, i) => ({ ...base, id: `${base.id}:${i}`, type: 'path' as const, closed: true, anchors: s.anchors }));
     return { ...base, type: 'compound', children, fillRule } as unknown as Node;
   };
-  const below = side('below', items.slice(0, split));
-  const above = side('above', items.slice(split));
+  // Shadows and glows of the group belong to all of it, wherever they are listed: cast once, under everything,
+  // by the content together with every fill and stroke (those over the content only lend their silhouette here).
+  const isCast = (i: (typeof items)[number]) => i.kind === 'modifier' && CAST_MODIFIERS.has(i.mod.modifierId);
+  const casts = items.filter(isCast);
+  let behind = items.slice(0, split).filter((i) => !isCast(i));
+  const over = items.slice(split).filter((i) => !isCast(i));
+  if (casts.length > 0) {
+    const silhouettes = over.map((i) => (i.kind === 'modifier' ? i : { ...i, castOnly: true }));
+    behind = [content, ...behind, ...silhouettes, ...casts];
+  }
+  const below = side('below', behind);
+  const above = side('above', over);
   return below || above ? { below, above } : null;
 }
 

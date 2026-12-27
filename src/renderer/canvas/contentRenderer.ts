@@ -381,10 +381,8 @@ function withBlur(env: Env, effects: readonly AppearanceEffect[], draw: () => vo
     return;
   }
   const { ctx } = env;
-  const t = ctx.getTransform();
-  const scale = Math.sqrt(Math.abs(t.a * t.d - t.b * t.c)) || 1;
   ctx.save();
-  ctx.filter = `blur(${(radius * scale) / 2}px)`;
+  ctx.filter = `blur(${(radius * env.strokeScale) / 2}px)`;
   draw();
   ctx.restore();
 }
@@ -415,7 +413,8 @@ function scratchFor(main: CanvasRenderingContext2D): CanvasRenderingContext2D | 
 function paintEffects(env: Env, effects: readonly CastEffect[], alpha: number, draw: (e: Env) => void, union = false): void {
   const { ctx } = env;
   const t = ctx.getTransform();
-  const scale = Math.sqrt(Math.abs(t.a * t.d - t.b * t.c)) || 1;
+  // Like stroke weights, effect distances are what the dialog says on the page, whatever the object's matrix.
+  const scale = env.strokeScale;
   const layer = union ? scratchFor(ctx) : null;
   if (layer) {
     layer.setTransform(t);
@@ -430,8 +429,8 @@ function paintEffects(env: Env, effects: readonly CastEffect[], alpha: number, d
     const dy = effect.type === 'shadow' ? effect.dy : 0;
     ctx.shadowColor = colorToCss(effect.color, effect.opacity * alpha);
     ctx.shadowBlur = effect.blur * scale;
-    ctx.shadowOffsetX = t.a * dx + t.c * dy - OFFSCREEN;
-    ctx.shadowOffsetY = t.b * dx + t.d * dy;
+    ctx.shadowOffsetX = dx * scale - OFFSCREEN;
+    ctx.shadowOffsetY = dy * scale;
     if (layer) {
       ctx.setTransform(1, 0, 0, 1, 0, 0);
       ctx.drawImage(layer.canvas as CanvasImageSource, OFFSCREEN, 0);
@@ -451,13 +450,7 @@ function paintSilhouette(env: Env, item: Extract<Appearance['items'][number], { 
   if (item.paint.type === 'none' || item.opacity <= 0 || item.visible === false) return;
   if (item.kind === 'fill') ctx.fill(path, rule);
   else if (outline) ctx.fill(outline, 'nonzero');
-  else {
-    ctx.lineWidth = item.stroke.width;
-    ctx.lineJoin = item.stroke.join;
-    ctx.lineCap = item.stroke.cap;
-    ctx.miterLimit = item.stroke.miterLimit;
-    ctx.stroke(path);
-  }
+  else strokeUniform(ctx, path, item.stroke, rule, null, true, env.strokeScale);
 }
 
 function paintAppearance(env: Env, path: Path2D, rule: CanvasFillRule, appearance: Appearance, alpha: number, subpaths: readonly SubPath[] = [], evaluated?: Evaluated | null): void {
@@ -488,7 +481,7 @@ function paintAppearance(env: Env, path: Path2D, rule: CanvasFillRule, appearanc
       }, visible > 1);
     }
     appearance.items.forEach((item, index) => {
-      if (item.kind === 'modifier' || item.opacity <= 0 || item.visible === false || (item.kind === 'fill' && item.castOnly)) return; // modifiers act through the evaluated geometry and effects
+      if (item.kind === 'modifier' || item.opacity <= 0 || item.visible === false || item.castOnly) return; // modifiers act through the evaluated geometry and effects
       const sh = shapeOf(index);
       withBlur(env, sh.effects, () => {
         // Effects of this fill or stroke alone are cast by it only.

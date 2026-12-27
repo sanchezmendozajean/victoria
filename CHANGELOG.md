@@ -1,5 +1,10 @@
 # Changelog
 
+## Sin publicar
+- **Efectos en objetos escalados**: el desplazamiento y el desenfoque de sombras, resplandores y desenfoque gaussiano son ahora medidas reales de la página, como el grosor del trazo. Antes se reducían o ampliaban con la escala del objeto. La sombra incluye el trazo con su grosor completo. «Escalar trazos y efectos» los escala. En documentos ya guardados con objetos escalados, las sombras cambian de tamaño.
+- **Grupos**: la sombra paralela o el resplandor de un grupo entero se proyecta una sola vez y por debajo de todo (contenido y trazo). Antes, si quedaba por encima de «Contenido», oscurecía el propio grupo.
+- **Modificadores**: al volver a abrir un efecto aplicado a un relleno o a un trazo (por ejemplo, una sombra bajo el Trazo) el diálogo muestra sus valores; antes cargaba los valores por defecto y los escribía encima de los tuyos.
+
 ## 1.2.5 — Contornear trazo sin hendiduras y lienzo sin franjas
 - **Lienzo**: al desplazarte o alejar el zoom en documentos pesados ya no queda una franja vacía en el borde mientras dura el gesto; lo que entra en pantalla se pinta al momento.
 - **Contornear trazo y Desplazar trazado**: las esquinas redondeadas ya no salen con bultos ni hendiduras donde el arco se une a los lados rectos; el reajuste a Béziers conserva los arcos.

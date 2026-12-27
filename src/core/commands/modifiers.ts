@@ -2,7 +2,7 @@ import type { Draft } from 'immer';
 import { deepClone } from '../model/deepClone';
 import { createCompound, createGroup, createPath } from '../model/factory';
 import type { IdGenerator } from '../model/ids';
-import { multiply, translation } from '../model/matrix';
+import { applyToPoint, invert, multiply, translation } from '../model/matrix';
 import { locateNode } from '../model/queries';
 import type { Appearance, AppearanceItem, Document, JsonValue, ModifierInstance, Node, PathNode, Space } from '../model/types';
 import { evaluateNode } from '../modifiers/evaluate';
@@ -165,12 +165,19 @@ function nodeFromGeometry(ids: IdGenerator, geometry: Geometry, like: Node, appe
 const withoutModifiers = (appearance: Appearance): AppearanceItem[] =>
   appearance.items.flatMap((i): AppearanceItem[] => (i.kind === 'modifier' ? [] : [{ ...(deepClone(i) as typeof i), modifiers: [] }]));
 
+/** A page offset as a translation inside an object's own coordinates. */
+function intoLocal(matrix: Node['transform'], dx: number, dy: number): Node['transform'] {
+  const inverse = invert([matrix[0], matrix[1], matrix[2], matrix[3], 0, 0]);
+  const p = inverse ? applyToPoint(inverse, { x: dx, y: dy }) : { x: dx, y: dy };
+  return translation(p.x, p.y);
+}
+
 /** Replaces an object whose fills or strokes have their own modifiers by one object per fill or stroke, grouped. */
 function expandItems(node: Node, e: NonNullable<ReturnType<typeof evaluateNode>>, ids: IdGenerator): Node[] {
   const parts: Node[] = [];
   const shadowOf = (geometry: Geometry, fx: (typeof e.effects)[number]) => {
     if (fx.type !== 'shadow') return;
-    const shadow = nodeFromGeometry(ids, geometry, node, { items: [{ kind: 'fill', paint: { type: 'solid', color: fx.color }, opacity: fx.opacity, modifiers: [] }] }, translation(fx.dx, fx.dy));
+    const shadow = nodeFromGeometry(ids, geometry, node, { items: [{ kind: 'fill', paint: { type: 'solid', color: fx.color }, opacity: fx.opacity, modifiers: [] }] }, intoLocal(node.transform, fx.dx, fx.dy));
     if (shadow) parts.push(shadow);
   };
   for (const fx of e.effects) shadowOf(e.geometry, fx);

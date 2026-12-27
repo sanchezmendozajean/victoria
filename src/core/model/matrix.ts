@@ -38,6 +38,11 @@ export function determinant(m: Matrix): number {
 }
 
 /** Returns null for singular matrices. */
+/** How much a matrix enlarges lengths (the square root of its area factor); 1 when it collapses them. */
+export function linearScale(m: Matrix): number {
+  return Math.sqrt(Math.abs(determinant(m))) || 1;
+}
+
 export function invert(m: Matrix): Matrix | null {
   const det = determinant(m);
   if (det === 0 || !Number.isFinite(det)) return null;

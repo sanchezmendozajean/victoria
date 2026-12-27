@@ -8,6 +8,9 @@ import {
   transformNodes,
   boundsInParent,
   groupPaint,
+  newModifier,
+  defaultParams,
+  addModifier,
   moveAppearanceItem,
   removeAppearanceItem,
   applyGradient,
@@ -316,6 +319,26 @@ describe('gradients', () => {
 });
 
 describe('group appearance (Contenido)', () => {
+  it('a shadow of the whole group is cast under the content, by the content and the strokes together', () => {
+    const { add, session, space, find } = setup();
+    const g = add(createGroup(session.ids, [createRect(session.ids, 10, 10), createRect(session.ids, 10, 10)]));
+    session.run(addPaintItem(space().id, [g.id], 'stroke', { type: 'solid', color: rgb(0, 0, 0) }));
+    const shadow = newModifier(session.ids, 'drop-shadow', defaultParams('drop-shadow'));
+    session.run(addModifier(space().id, [{ nodeId: g.id, mod: shadow }]));
+    // The stroke is behind the content and the shadow is listed over it, as when it is dragged out of the stroke.
+    for (const contentIndex of [1, 0]) {
+      session.run(moveAppearanceItem(space().id, g.id, 'content', contentIndex));
+      const own = groupPaint(find<Node>(g.id))!;
+      // Nothing with the shadow is painted over the content.
+      expect(own.above?.appearance.items.some((i) => i.kind === 'modifier') ?? false).toBe(false);
+      const below = own.below!.appearance.items;
+      expect(below.some((i) => i.kind === 'modifier')).toBe(true);
+      // Its silhouette: the content (not painted) and the stroke, painted here only when it goes behind.
+      expect(below.filter((i) => i.kind === 'fill' && i.castOnly)).toHaveLength(1);
+      expect(below.filter((i) => i.kind === 'stroke').map((i) => i.kind === 'stroke' && !!i.castOnly)).toEqual([contentIndex === 0]);
+    }
+  });
+
   it('a new group has no fill or stroke; one added goes right behind the content and can be moved over it', () => {
     const { add, session, space, find } = setup();
     const g = add(createGroup(session.ids, [createRect(session.ids, 10, 10), createRect(session.ids, 10, 10)]));

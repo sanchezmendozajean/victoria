@@ -1,3 +1,4 @@
+import { defaultParams } from '../modifiers/registry';
 import type { Draft } from 'immer';
 import { defaultAppearance, defaultStroke } from '../model/factory';
 import { deepClone } from '../model/deepClone';
@@ -284,7 +285,23 @@ export const removeUnusedGradients = (): Command => ({
 // Kept for callers that only need to know whether a node exists in a Space.
 export const hasNode = (space: Space, id: string): boolean => locateNode(space, id) !== null;
 
-/** "Escalar trazos y efectos": multiplies the weight (and dash lengths) of the strokes of the objects by `factor`. */
+/** The lengths (pt on the page) among the parameters of the effects. */
+const EFFECT_LENGTHS: { [modifierId: string]: readonly string[] } = { 'drop-shadow': ['dx', 'dy', 'blur'], 'outer-glow': ['blur'], blur: ['radius'] };
+
+function scaleEffects(node: Draft<Node>, factor: number): void {
+  for (const item of node.appearance.items) {
+    for (const mod of item.kind === 'modifier' ? [item.mod] : item.modifiers) {
+      const defaults = defaultParams(mod.modifierId);
+      for (const key of EFFECT_LENGTHS[mod.modifierId] ?? []) {
+        const value = mod.params[key] ?? defaults[key];
+        if (typeof value === 'number') mod.params[key] = value * factor;
+      }
+    }
+  }
+  if ('children' in node) for (const child of node.children) scaleEffects(child as Draft<Node>, factor);
+}
+
+/** "Escalar trazos y efectos": multiplies the weight (and dash lengths) of the strokes and the effect distances by `factor`. */
 export const scaleStrokeWidths = (spaceId: string, ids: readonly string[], factor: number, mergeKey?: string): Command => ({
   label: 'appearance.strokeStyle',
   spaceId,
@@ -299,6 +316,7 @@ export const scaleStrokeWidths = (spaceId: string, ids: readonly string[], facto
         if (item.stroke.dash) item.stroke.dash = item.stroke.dash.map((v) => v * factor);
       }
     }
+    for (const node of ownTargets(space, ids)) scaleEffects(node, factor);
   },
 });
 

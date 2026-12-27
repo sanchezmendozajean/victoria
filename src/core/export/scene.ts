@@ -7,7 +7,7 @@ import { intersects, transformRect, type Rect } from '../geometry/rect';
 import { alignedDash, arrowheadAt, subPathLength, trimSegments, variableWidthOutline, WIDTH_PROFILES } from '../geometry/stroke';
 import { colorBetween, sortStops } from '../model/gradient';
 import { colorToRgb } from '../model/color';
-import { IDENTITY, invert, isIdentity, translation } from '../model/matrix';
+import { IDENTITY, invert, isIdentity, translation, applyToPoint, linearScale, multiply } from '../model/matrix';
 import { isLayer } from '../model/queries';
 import type { Appearance, BlendMode, Layer, LayerChild, Matrix, Node, Paint, Resources, Space, StrokeStyle, TextNode, TextStyle, Vec2 } from '../model/types';
 import { textGeometry } from '../text/geometry';
@@ -191,6 +191,8 @@ function paintOf(paint: Paint, resources: Resources): ScenePaint | null {
 interface Context {
   resources: Resources;
   liveText: boolean;
+  /** Object coordinates → page, to keep effects at their size on the page. */
+  world: Matrix;
 }
 
 const group = (matrix: Matrix, opacity: number, blend: BlendMode, children: SceneOp[], clip: { path: ScenePath; matrix: Matrix } | null = null, effect: SceneEffect | null = null): SceneOp => ({
@@ -306,13 +308,20 @@ const blurOf = (effects: readonly AppearanceEffect[]): number => effects.reduce(
 const blurGroup = (radius: number, children: SceneOp[]): SceneOp[] =>
   radius > 0 && children.length > 0 ? [group(IDENTITY, 1, 'normal', children, null, { type: 'blur', rgb: [0, 0, 0], opacity: 1, dx: 0, dy: 0, blur: radius })] : children;
 
-const effectOf = (effect: CastEffect, opacity: number): SceneEffect => ({
+const localOffset = (dx: number, dy: number, world: Matrix): { dx: number; dy: number } => {
+  const inverse = invert([world[0], world[1], world[2], world[3], 0, 0]);
+  if (!inverse) return { dx, dy };
+  const p = applyToPoint(inverse, { x: dx, y: dy });
+  return { dx: p.x, dy: p.y };
+};
+
+/** An effect's distances are page measures; the filter lives inside the object's matrix, so they are taken there. */
+const effectOf = (effect: CastEffect, opacity: number, world: Matrix): SceneEffect => ({
   type: effect.type,
   rgb: colorToRgb(effect.color),
   opacity: Math.min(1, Math.max(0, effect.opacity * (effect.color.alpha ?? 1) * opacity)),
-  dx: effect.type === 'shadow' ? effect.dx : 0,
-  dy: effect.type === 'shadow' ? effect.dy : 0,
-  blur: effect.blur,
+  ...localOffset(effect.type === 'shadow' ? effect.dx : 0, effect.type === 'shadow' ? effect.dy : 0, world),
+  blur: effect.blur / linearScale(world),
 });
 
 /** A live rectangle (equal round corners) or a whole ellipse; anything else is just a path. */
@@ -409,28 +418,29 @@ function geometryOps(node: Node, ctx: Context): SceneOp[] {
     node.appearance.items.forEach((item, index) => {
       if (item.kind !== 'modifier') silhouette.push(...silhouetteOps(item, shapeOf(index)));
     });
-    for (const effect of casts) ops.push(group(IDENTITY, 1, 'normal', silhouette, null, effectOf(effect, 1)));
+    for (const effect of casts) ops.push(group(IDENTITY, 1, 'normal', silhouette, null, effectOf(effect, 1, ctx.world)));
   }
 
   node.appearance.items.forEach((item, index) => {
-    if (item.kind === 'modifier' || item.opacity <= 0 || item.visible === false || (item.kind === 'fill' && item.castOnly)) return;
+    if (item.kind === 'modifier' || item.opacity <= 0 || item.visible === false || item.castOnly) return;
     const sh = shapeOf(index);
     const own: SceneOp[] = [];
-    for (const effect of sh.effects.filter(isCast)) own.push(group(IDENTITY, 1, 'normal', silhouetteOps(item, sh), null, effectOf(effect, item.opacity)));
+    for (const effect of sh.effects.filter(isCast)) own.push(group(IDENTITY, 1, 'normal', silhouetteOps(item, sh), null, effectOf(effect, item.opacity, ctx.world)));
     const paint = paintOf(item.paint, ctx.resources);
     if (paint) {
       if (item.kind === 'fill') own.push({ kind: 'fill', path: sh.path, paint, opacity: item.opacity });
       else own.push(...strokeOps(item, paint, sh));
     }
-    ops.push(...blurGroup(blurOf(sh.effects), own));
+    ops.push(...blurGroup(blurOf(sh.effects) / linearScale(ctx.world), own));
   });
-  return blurGroup(blurOf(evaluated?.effects ?? []), ops);
+  return blurGroup(blurOf(evaluated?.effects ?? []) / linearScale(ctx.world), ops);
 }
 
-function nodeOps(node: Node, cull: Rect, ctx: Context): SceneOp | null {
+function nodeOps(node: Node, cull: Rect, parent: Context): SceneOp | null {
   if (!node.visible) return null;
   const inverse = invert(node.transform);
   const localCull = inverse ? transformRect(inverse, cull) : cull;
+  const ctx: Context = { ...parent, world: multiply(parent.world, node.transform) };
   let children: SceneOp[];
   let clip: { path: ScenePath; matrix: Matrix } | null = null;
   switch (node.type) {
@@ -451,7 +461,7 @@ function nodeOps(node: Node, cull: Rect, ctx: Context): SceneOp | null {
       const plain = mask.appearance.items.every((i) => i.kind === 'fill' || i.kind === 'stroke');
       const maskOps = (kinds: readonly string[]): SceneOp[] => {
         const items = mask.appearance.items.filter((i) => kinds.includes(i.kind));
-        const ops = items.length > 0 ? geometryOps({ ...mask, appearance: { items } }, ctx) : [];
+        const ops = items.length > 0 ? geometryOps({ ...mask, appearance: { items } }, { ...ctx, world: multiply(ctx.world, mask.transform) }) : [];
         return ops.length > 0 ? [group(mask.transform, 1, 'normal', ops)] : [];
       };
       // The group's own appearance (fill, stroke, glow...) goes on the silhouette of the clipped result.
@@ -506,7 +516,7 @@ export interface SceneOptions {
 /** Drawing of one rectangle of a Space: the region's top-left corner becomes (0, 0). */
 export function buildScene(space: Space, options: SceneOptions): Scene {
   const { region } = options;
-  const ctx: Context = { resources: options.resources, liveText: options.liveText === true };
+  const ctx: Context = { resources: options.resources, liveText: options.liveText === true, world: IDENTITY };
   const layers: readonly Layer[] = space.layers;
   const ops: SceneOp[] = [];
   for (const layer of layers) {

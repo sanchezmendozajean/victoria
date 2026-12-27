@@ -1,4 +1,4 @@
-import { multiply } from '../model/matrix';
+import { multiply, linearScale } from '../model/matrix';
 import type { Appearance, Layer, LayerChild, Matrix, Node, StrokeStyle } from '../model/types';
 import { isLayer } from '../model/queries';
 import { applyCornerRadii } from './anchors';
@@ -136,7 +136,7 @@ function computeBounds(node: Node, withStroke: boolean): Rect | null {
     // Visible bounds follow the modifiers (and the room their effects need); geometric bounds stay on the base contours.
     const geometry = withStroke ? renderGeometry(node) : nodeGeometry(node);
     local = geometry ? geometryBounds(geometry) : null;
-    if (local && withStroke) local = inflateRect(local, strokeInflation(node.appearance) + (renderOverride?.margin(node) ?? 0));
+    if (local && withStroke) local = inflateRect(local, strokeInflation(node.appearance) + (renderOverride?.margin(node) ?? 0) / linearScale(node.transform));
   }
   const result = local ? transformRect(node.transform, local) : null;
   if (node.type !== 'text') cache.set(node, result);
