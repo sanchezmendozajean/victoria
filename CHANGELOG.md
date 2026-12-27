@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.2.10 — Alineación de texto y ajuste al duplicar
+- **Selección › Alt+arrastrar**: la copia se ajusta también a los nodos del original y el cursor se vuelve blanco sobre ellos.
+- **Texto › Alineación**: cambiar la alineación de un texto de punto ya no mueve el objeto; las líneas se alinean dentro de su caja.
+
 ## 1.2.9 — Trazados compuestos y centro de rotación
 - **Rotar, Reflejar y Escala**: el centro se puede arrastrar, y se ajusta a nodos, guías y guías inteligentes. Sin centro fijado, una forma asimétrica ya no se desplaza mientras gira.
 - **Pluma**: en un trazado compuesto seleccionado, el clic sobre un segmento o un nodo vuelve a añadir o eliminar el ancla. Antes empezaba un trazado nuevo encima.
