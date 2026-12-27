@@ -794,6 +794,7 @@
   "freeTransform.free": "Transformación libre",
   "freeTransform.perspective": "Distorsión de perspectiva",
   "freeTransform.distort": "Distorsión libre",
+  "freeTransform.skew": "Inclinar",
   "freeTransform.cannotDistort": "Las imágenes no se pueden distorsionar. Conviértelas antes en trazados (Objeto › Vectorizar).",
   "warpedText.title": "Editar texto",
   "warpedText.remove": "Quitar distorsión",

@@ -157,10 +157,12 @@ Clic sobre un segmento o nodo divide el trazado ahí (dos nodos superpuestos).
 
 ## Transformación libre (E)
 
-Mismo cuadro que Selección más widget lateral con modos: restringir, transformación libre, distorsión de perspectiva, distorsión libre (estas dos últimas producen geometría real, no modificador).
+Mismo cuadro que Selección más widget lateral con modos: restringir, transformación libre, distorsión de perspectiva, distorsión libre (estas dos últimas producen geometría real, no modificador) e inclinar.
 
 ### Reglas añadidas en la Fase 11 (etapa 11.2)
-- **Widget**: columna de cuatro botones a la derecha de la caja (Restringir, Transformación libre, Distorsión de perspectiva, Distorsión libre). El modo se recuerda mientras la ventana siga abierta; empieza en Transformación libre. Los botones son glifos dibujados sobre el lienzo; al pasar el cursor, el nombre aparece en la etiqueta de medida.
+- **Widget**: columna de cinco botones a la derecha de la caja (Restringir, Transformación libre, Distorsión de perspectiva, Distorsión libre, Inclinar). El modo se recuerda mientras la ventana siga abierta; empieza en Transformación libre. Los botones son glifos dibujados sobre el lienzo; al pasar el cursor, el nombre aparece en la etiqueta de medida.
+- **Inclinar**: solo los lados son asas; arrastrar el superior o el inferior inclina en horizontal y uno lateral en vertical, con el lado opuesto fijo (cada lado se desliza sobre su propia línea). Es una transformación afín: formas vivas, texto e imágenes se conservan.
+- **La caja se recuerda**: tras perspectiva, distorsión libre o inclinación mantiene su forma y el siguiente arrastre parte de ella (la distorsión se recalcula desde los originales). Sigue a los objetos si se mueven y vuelve con Deshacer; se pierde al salir de la herramienta, cambiar la selección o editar los objetos de otra forma. Cada modo tiene la suya.
 - **Mover, escalar y rotar** son los de Selección (la herramienta delega en ella). En *Restringir* cualquier asa escala en proporción, como si se mantuviera Mayús.
 - **Transformación libre**: Ctrl sobre un lado = **sesgo** (el lado opuesto no se mueve, el arrastrado se desliza a lo largo de sí mismo; es una transformación, la forma viva se conserva); Ctrl sobre una esquina = **distorsión libre** de esa esquina; Ctrl+Alt+Mayús sobre una esquina = **perspectiva**. La distorsión con Ctrl solo funciona con la caja sin girar.
 - **Distorsión libre**: una esquina sigue al puntero (Mayús = 45°); un lado arrastra sus dos esquinas. El mapa es bilineal.

@@ -1,6 +1,9 @@
 # Changelog
 
 ## Sin publicar
+- **Transformación libre**: la caja que dejan la perspectiva, la distorsión libre y la inclinación se conserva mientras sigas en la herramienta; vuelve a ser rectangular al salir de ella.
+- **Transformación libre › Inclinar** (nuevo, quinto botón): arrastrar un lado superior o inferior inclina en horizontal; uno lateral, en vertical.
+- **Texto**: el doble clic en el círculo a la derecha de un texto vuelve a convertirlo entre texto de punto y de área. Antes, el primer clic seleccionaba lo que había detrás.
 - **Efectos en objetos escalados**: el desplazamiento y el desenfoque de sombras, resplandores y desenfoque gaussiano son ahora medidas reales de la página, como el grosor del trazo. Antes se reducían o ampliaban con la escala del objeto. La sombra incluye el trazo con su grosor completo. «Escalar trazos y efectos» los escala. En documentos ya guardados con objetos escalados, las sombras cambian de tamaño.
 - **Grupos**: la sombra paralela o el resplandor de un grupo entero se proyecta una sola vez y por debajo de todo (contenido y trazo). Antes, si quedaba por encima de «Contenido», oscurecía el propio grupo.
 - **Modificadores**: al volver a abrir un efecto aplicado a un relleno o a un trazo (por ejemplo, una sombra bajo el Trazo) el diálogo muestra sus valores; antes cargaba los valores por defecto y los escribía encima de los tuyos.

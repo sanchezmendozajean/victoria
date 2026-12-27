@@ -1,8 +1,8 @@
 import { multiply, rectQuad, rotation, type Matrix, type Quad, type Rect, type Vec2 } from '../../core';
 import type { HandleId } from './boxGeometry';
 
-/** The four modes of the Free Transform widget (specs/03 · Transformación libre). */
-export type FreeTransformMode = 'constrain' | 'free' | 'perspective' | 'distort';
+/** The modes of the Free Transform widget (specs/03 · Transformación libre). */
+export type FreeTransformMode = 'constrain' | 'free' | 'perspective' | 'distort' | 'skew';
 
 type Corner = 'nw' | 'ne' | 'se' | 'sw';
 
@@ -17,13 +17,13 @@ const SIDE_CORNERS: Record<'n' | 'e' | 's' | 'w', [Corner, Corner]> = { n: ['nw'
 const move = (p: Vec2, dx: number, dy: number): Vec2 => ({ x: p.x + dx, y: p.y + dy });
 
 /**
- * The quad after dragging `handle` of the box by `delta` (Space units), from the box as it was when the drag began.
+ * The quad after dragging `handle` by `delta` (Space units), from the box (or the already distorted quad) as it was when the drag began.
  * - `distort`: a corner follows the pointer; a side handle takes both its corners along.
  * - `perspective`: a corner moves along one edge only (the dominant direction of the drag) and its neighbour on that
  *   edge moves the opposite way, so the result is a symmetric trapezoid; side handles do nothing.
  */
-export function dragQuad(mode: 'distort' | 'perspective', handle: HandleId, rect: Rect, delta: Vec2): Quad {
-  const q: Quad = rectQuad(rect);
+export function dragQuad(mode: 'distort' | 'perspective', handle: HandleId, from: Rect | Quad, delta: Vec2): Quad {
+  const q: Quad = 'nw' in from ? { ...from } : rectQuad(from);
   if (isCorner(handle)) {
     if (mode === 'distort') {
       q[handle] = move(q[handle], delta.x, delta.y);

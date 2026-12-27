@@ -15,7 +15,7 @@ function setup() {
 }
 
 const BUTTON_X = 225; // box right edge (200) + 16 + half a button
-const BUTTON_Y = { constrain: 111, free: 137, perspective: 163, distort: 189 };
+const BUTTON_Y = { constrain: 111, free: 137, perspective: 163, distort: 189, skew: 215 };
 const pick = (tool: ReturnType<typeof createFreeTransformTool>, t: TestHost, mode: keyof typeof BUTTON_Y) => click(tool, t, BUTTON_X, BUTTON_Y[mode]);
 
 const nodeOf = (t: TestHost, id: string) => t.space().layers[0]!.children.find((n) => n.id === id)! as Node;
@@ -153,6 +153,61 @@ describe('Free Transform tool · Free Transform and Constrain', () => {
     const other = t.rect(400, 400, 50, 50);
     click(tool, t, 420, 420);
     expect(t.session.selection.ids).toEqual([other.id]);
+  });
+});
+
+describe('Free Transform tool · the box stays as it was left', () => {
+  it('a second perspective drag goes on from the trapezoid, on its moved corner', () => {
+    const { t, tool, r } = setup();
+    pick(tool, t, 'perspective');
+    drag(tool, t, { x: 100, y: 100 }, { x: 120, y: 100 });
+    drag(tool, t, { x: 120, y: 100 }, { x: 130, y: 100 });
+    const [nw, ne, se, sw] = worldAnchors(t, r.id);
+    near(nw!, { x: 130, y: 100 });
+    near(ne!, { x: 170, y: 100 });
+    near(se!, { x: 200, y: 200 });
+    near(sw!, { x: 100, y: 200 });
+  });
+
+  it('it follows the objects when they are moved, and comes back with undo', () => {
+    const { t, tool, r } = setup();
+    pick(tool, t, 'distort');
+    drag(tool, t, { x: 200, y: 200 }, { x: 260, y: 240 });
+    drag(tool, t, { x: 140, y: 140 }, { x: 150, y: 140 }); // inside the object: moves it
+    drag(tool, t, { x: 270, y: 240 }, { x: 280, y: 250 }); // the moved corner is still a handle
+    near(worldAnchors(t, r.id)[2]!, { x: 280, y: 250 });
+    near(worldAnchors(t, r.id)[0]!, { x: 110, y: 100 });
+    t.session.undo();
+    drag(tool, t, { x: 270, y: 240 }, { x: 270, y: 260 });
+    near(worldAnchors(t, r.id)[2]!, { x: 270, y: 260 });
+  });
+
+  it('leaving the tool forgets it: a new instance starts from a rectangle', () => {
+    const { t, tool, r } = setup();
+    pick(tool, t, 'distort');
+    drag(tool, t, { x: 200, y: 200 }, { x: 260, y: 240 });
+    const fresh = createFreeTransformTool();
+    drag(fresh, t, { x: 260, y: 100 }, { x: 290, y: 100 }); // the corner of the rectangle around it
+    // Distorted as a point inside the new rectangle (at 62.5 % of its width), not dragged as a remembered corner.
+    near(worldAnchors(t, r.id)[1]!, { x: 218.75, y: 100 });
+  });
+});
+
+describe('Free Transform tool · Slant', () => {
+  it('a side slides along itself, horizontally or vertically, keeping the live shape', () => {
+    const { t, tool, r } = setup();
+    pick(tool, t, 'skew');
+    drag(tool, t, { x: 150, y: 100 }, { x: 180, y: 130 }); // top side: only the sideways part counts
+    let node = nodeOf(t, r.id);
+    expect(node.type).toBe('shape');
+    near(applyToPoint(node.transform, { x: 0, y: 0 }), { x: 130, y: 100 });
+    near(applyToPoint(node.transform, { x: 0, y: 100 }), { x: 100, y: 200 });
+    // The right side of the slanted box, now centred at (215, 150), goes down.
+    drag(tool, t, { x: 215, y: 150 }, { x: 215, y: 170 });
+    node = nodeOf(t, r.id);
+    near(applyToPoint(node.transform, { x: 0, y: 0 }), { x: 130, y: 100 }); // the left side stayed
+    near(applyToPoint(node.transform, { x: 0, y: 100 }), { x: 100, y: 200 });
+    near(applyToPoint(node.transform, { x: 100, y: 0 }), { x: 224, y: 120 }); // down along the slanted side
   });
 });
 
