@@ -94,7 +94,7 @@ Categoría Convertir. Estructural, v1. Sustituye los contornos cerrados por una 
 ### Estilizar (apariencia)
 | Modificador | Parámetros | Estructural | v |
 |---|---|---|---|
-| Sombra paralela | modo, opacidad, X, Y, desenfoque, color | No | 1 |
+| Sombra paralela | modo, opacidad, X, Y, desenfoque, extensión, color | No | 1 |
 | Resplandor exterior | modo, color, opacidad, desenfoque | No | 1 |
 | Resplandor interior | modo, color, opacidad, desenfoque, centro/borde | No | 2 |
 | Desenfoque gaussiano | radio | No | 1 |
@@ -131,5 +131,5 @@ Los de apariencia se renderizan con `ctx.filter`/`shadowBlur` en Canvas y como `
 - **Zonas**: cada relleno o trazo lleva sus modificadores anidados debajo; bajo todos ellos se listan, sin etiqueta, los que actúan sobre el objeto entero, con su contorno. Se **arrastra** un modificador para cambiar a qué se aplica (soltarlo sobre un relleno o trazo lo limita a él; sobre el espacio libre de la lista o la fila «Contenido» de un grupo, lo extiende). Subir/bajar reordena dentro de la zona.
 - **Orden de evaluación**: los modificadores de un relleno o trazo corren primero sobre los contornos base; los del objeto entero actúan después sobre el resultado. Cada relleno o trazo con modificadores propios se pinta con su geometría; los demás, con la del objeto.
 - **Dónde se añade**: el botón fx del panel añade a la fila seleccionada (relleno, trazo o modificador → su zona) o, sin fila, al objeto entero; el menú Modificador siempre al objeto entero.
-- **Efectos**: la sombra de un modificador de objeto se proyecta desde todos sus rellenos y trazos juntos (un objeto sin relleno proyecta su contorno); la de un relleno o trazo, solo desde él. En un grupo, la sombra o el resplandor del grupo entero va siempre por debajo de todo (esté encima o debajo de «Contenido») y la proyectan juntos el contenido, los rellenos y los trazos. Las distancias de los efectos (X, Y, desenfoque) se miden en la página, sin importar la matriz del objeto, igual que el grosor del trazo; solo «Escalar trazos y efectos» las cambia.
+- **Efectos**: la sombra de un modificador de objeto se proyecta desde todos sus rellenos y trazos juntos (un objeto sin relleno proyecta su contorno); la de un relleno o trazo, solo desde él. En un grupo, la sombra o el resplandor del grupo entero va siempre por debajo de todo (esté encima o debajo de «Contenido») y la proyectan juntos el contenido, los rellenos y los trazos. Las distancias de los efectos (X, Y, desenfoque) se miden en la página, sin importar la matriz del objeto, igual que el grosor del trazo; solo «Escalar trazos y efectos» las cambia. La **Extensión** (sombra y resplandor) engorda la silueta esa distancia, con esquinas redondeadas, antes de desenfocar, como el *spread* de CSS.
 - **Aplicar**: un objeto con modificadores en sus rellenos o trazos se divide en un objeto por relleno o trazo, en un grupo.

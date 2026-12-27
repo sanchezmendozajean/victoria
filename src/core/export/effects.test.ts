@@ -12,6 +12,7 @@ import {
   scaleStrokeWidths,
   scaling,
   sequentialIds,
+  updateModifier,
   type Node,
 } from '..';
 import { buildScene, type SceneOp } from './scene';
@@ -51,6 +52,18 @@ describe('effects of a scaled object are measured on the page, as stroke weights
     t.session.run(scaleStrokeWidths(t.space().id, [t.rect.id], 2));
     const item = t.get().appearance.items.find((i) => i.kind === 'modifier');
     expect(item?.kind === 'modifier' && item.mod.params).toMatchObject({ dx: 40, dy: 40, blur: 16 });
+  });
+
+  it('the spread thickens the silhouette the effect is cast from, and counts in the bounds', () => {
+    const t = setup();
+    const item = t.get().appearance.items.find((i) => i.kind === 'modifier');
+    const modId = item?.kind === 'modifier' ? item.mod.id : '';
+    t.session.run(updateModifier(t.space().id, t.rect.id, modId, { params: { spread: 5 } }));
+    const scene = buildScene(t.space(), { region: { minX: 0, minY: 0, maxX: 100, maxY: 100 }, resources: t.session.document.resources });
+    const casts = (ops: readonly SceneOp[]): SceneOp[] => ops.flatMap((op) => (op.kind === 'group' ? (op.effect ? op.children : casts(op.children)) : []));
+    // 5 pt on each side of the edge, on the page: a stroke of 40 units inside the 0.25 scale.
+    expect(casts(scene.ops)).toContainEqual(expect.objectContaining({ kind: 'stroke', width: 40, join: 'round' }));
+    expect(boundsInParent(t.get(), true)!.maxX).toBeGreaterThanOrEqual(25 + 20 + 5);
   });
 
   it('applying the modifier leaves the shadow object where the shadow was drawn', () => {

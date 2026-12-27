@@ -1,3 +1,4 @@
+import { spreadStroke } from '../model/appearance';
 import type { FillRule } from '../geometry/booleans';
 import { evaluateNode, groupPaint, type Evaluated } from '../modifiers/evaluate';
 import type { AppearanceEffect } from '../modifiers/types';
@@ -191,8 +192,10 @@ function paintOf(paint: Paint, resources: Resources): ScenePaint | null {
 interface Context {
   resources: Resources;
   liveText: boolean;
-  /** Object coordinates → page, to keep effects at their size on the page. */
+  /** Object coordinates → page, to keep effects and stroke weights at their size on the page. */
   world: Matrix;
+  /** Stretched or skewed strokes are redrawn with an even weight; off where the objects must stay editable. */
+  bakeStrokes: boolean;
 }
 
 const group = (matrix: Matrix, opacity: number, blend: BlendMode, children: SceneOp[], clip: { path: ScenePath; matrix: Matrix } | null = null, effect: SceneEffect | null = null): SceneOp => ({
@@ -207,6 +210,31 @@ const group = (matrix: Matrix, opacity: number, blend: BlendMode, children: Scen
 
 type Item = Extract<Appearance['items'][number], { kind: 'fill' | 'stroke' }>;
 
+type StrokeOp = Extract<SceneOp, { kind: 'stroke' }>;
+
+const mapPath = (path: ScenePath, m: Matrix): ScenePath => ({
+  rule: path.rule,
+  contours: path.contours.map((c) => ({ closed: c.closed, segments: c.segments.map((s) => ({ p0: applyToPoint(m, s.p0), c1: applyToPoint(m, s.c1), c2: applyToPoint(m, s.c2), p3: applyToPoint(m, s.p3) })) })),
+});
+
+/**
+ * A stroke given with its weight and dashes as page measures, written for the inside of the object's matrix (the
+ * canvas does the same). Under a stretched or skewed matrix no single width is right there, so the contour is
+ * drawn outside the matrix instead.
+ */
+function pageStroke(op: StrokeOp, ctx: Context): SceneOp {
+  const [a, b, c, d] = ctx.world;
+  const sx = Math.hypot(a, b);
+  const sy = Math.hypot(c, d);
+  const even = Math.abs(a * c + b * d) <= 1e-6 * sx * sy && Math.abs(sx - sy) <= 1e-6 * sx;
+  const linear: Matrix = [a, b, c, d, 0, 0];
+  const inverse = invert(linear);
+  if (!even && ctx.bakeStrokes && inverse) return group(inverse, 1, 'normal', [{ ...op, path: mapPath(op.path, linear) }]);
+  const scale = linearScale(ctx.world);
+  if (Math.abs(scale - 1) <= 1e-9) return op;
+  return { ...op, width: op.width / scale, dash: op.dash ? op.dash.map((v) => v / scale) : null };
+}
+
 interface ItemShape {
   path: ScenePath;
   rule: FillRule;
@@ -215,7 +243,7 @@ interface ItemShape {
   effects: readonly AppearanceEffect[];
 }
 
-function strokeOps(item: Extract<Item, { kind: 'stroke' }>, paint: ScenePaint, sh: ItemShape): SceneOp[] {
+function strokeOps(item: Extract<Item, { kind: 'stroke' }>, paint: ScenePaint, sh: ItemShape, ctx: Context): SceneOp[] {
   const stroke = item.stroke;
   const ops: SceneOp[] = [];
   if (sh.outline) {
@@ -226,18 +254,11 @@ function strokeOps(item: Extract<Item, { kind: 'stroke' }>, paint: ScenePaint, s
   const customDash = !!stroke.dash && stroke.dash.length > 0 && stroke.dashAlignToCorners;
   const heads = sh.subpaths.map((sub) => ({ start: arrowheadAt(sub, stroke, 'start'), end: arrowheadAt(sub, stroke, 'end') }));
   const hasHeads = heads.some((h) => h.start || h.end);
-  const plain = (path: ScenePath, dash: number[] | null): SceneOp => ({
-    kind: 'stroke',
-    path,
-    paint,
-    opacity: item.opacity,
-    width: stroke.width,
-    cap: stroke.cap,
-    join: stroke.join,
-    miterLimit: stroke.miterLimit,
-    dash,
-    align: stroke.align,
-  });
+  const plain = (path: ScenePath, dash: number[] | null): SceneOp => {
+    const op: StrokeOp = { kind: 'stroke', path, paint, opacity: item.opacity, width: stroke.width, cap: stroke.cap, join: stroke.join, miterLimit: stroke.miterLimit, dash, align: stroke.align };
+    // As on the canvas, a gradient stroke scales with its object.
+    return paint.kind === 'solid' ? pageStroke(op, ctx) : op;
+  };
 
   if (profile && stroke.profile !== 'uniform') {
     for (const sub of sh.subpaths) {
@@ -281,25 +302,21 @@ function strokeOps(item: Extract<Item, { kind: 'stroke' }>, paint: ScenePaint, s
   return ops;
 }
 
-/** A fill or stroke as a solid black silhouette: what a shadow is cast from. */
-function silhouetteOps(item: Item, sh: ItemShape): SceneOp[] {
+/** A fill or stroke as a solid black silhouette (what a shadow is cast from), thickened by the effect's spread. */
+function silhouetteOps(item: Item, sh: ItemShape, spread: number, ctx: Context): SceneOp[] {
+  const plain = plainSilhouetteOps(item, sh, ctx);
+  if (spread <= 0 || plain.length === 0) return plain;
+  const { width } = spreadStroke(item, sh.outline, spread);
+  const path = item.kind === 'stroke' && sh.outline ? sh.outline : sh.path;
+  return [...plain, pageStroke({ kind: 'stroke', path, paint: BLACK, opacity: 1, width, cap: 'round', join: 'round', miterLimit: 4, dash: null, align: 'center' }, ctx)];
+}
+
+function plainSilhouetteOps(item: Item, sh: ItemShape, ctx: Context): SceneOp[] {
   if (item.paint.type === 'none' || item.opacity <= 0 || item.visible === false) return [];
   if (item.kind === 'fill') return [{ kind: 'fill', path: sh.path, paint: BLACK, opacity: 1 }];
   if (sh.outline) return [{ kind: 'fill', path: sh.outline, paint: BLACK, opacity: 1 }];
-  return [
-    {
-      kind: 'stroke',
-      path: sh.path,
-      paint: BLACK,
-      opacity: 1,
-      width: item.stroke.width,
-      cap: item.stroke.cap,
-      join: item.stroke.join,
-      miterLimit: item.stroke.miterLimit,
-      dash: null,
-      align: 'center',
-    },
-  ];
+  const { width, cap, join, miterLimit } = item.stroke;
+  return [pageStroke({ kind: 'stroke', path: sh.path, paint: BLACK, opacity: 1, width, cap, join, miterLimit, dash: null, align: 'center' }, ctx)];
 }
 
 type CastEffect = Exclude<AppearanceEffect, { type: 'blur' }>;
@@ -414,22 +431,24 @@ function geometryOps(node: Node, ctx: Context): SceneOp[] {
   // Effects of the object as a whole come first, cast by every fill and stroke together.
   const casts = evaluated?.effects.filter(isCast) ?? [];
   if (evaluated && casts.length > 0) {
-    const silhouette: SceneOp[] = [];
-    node.appearance.items.forEach((item, index) => {
-      if (item.kind !== 'modifier') silhouette.push(...silhouetteOps(item, shapeOf(index)));
-    });
-    for (const effect of casts) ops.push(group(IDENTITY, 1, 'normal', silhouette, null, effectOf(effect, 1, ctx.world)));
+    for (const effect of casts) {
+      const silhouette: SceneOp[] = [];
+      node.appearance.items.forEach((item, index) => {
+        if (item.kind !== 'modifier') silhouette.push(...silhouetteOps(item, shapeOf(index), effect.spread, ctx));
+      });
+      ops.push(group(IDENTITY, 1, 'normal', silhouette, null, effectOf(effect, 1, ctx.world)));
+    }
   }
 
   node.appearance.items.forEach((item, index) => {
     if (item.kind === 'modifier' || item.opacity <= 0 || item.visible === false || item.castOnly) return;
     const sh = shapeOf(index);
     const own: SceneOp[] = [];
-    for (const effect of sh.effects.filter(isCast)) own.push(group(IDENTITY, 1, 'normal', silhouetteOps(item, sh), null, effectOf(effect, item.opacity, ctx.world)));
+    for (const effect of sh.effects.filter(isCast)) own.push(group(IDENTITY, 1, 'normal', silhouetteOps(item, sh, effect.spread, ctx), null, effectOf(effect, item.opacity, ctx.world)));
     const paint = paintOf(item.paint, ctx.resources);
     if (paint) {
       if (item.kind === 'fill') own.push({ kind: 'fill', path: sh.path, paint, opacity: item.opacity });
-      else own.push(...strokeOps(item, paint, sh));
+      else own.push(...strokeOps(item, paint, sh, ctx));
     }
     ops.push(...blurGroup(blurOf(sh.effects) / linearScale(ctx.world), own));
   });
@@ -506,6 +525,8 @@ function childOps(children: readonly LayerChild[], cull: Rect, ctx: Context): Sc
 
 export interface SceneOptions {
   resources: Resources;
+  /** False keeps every stroke inside its object's matrix, at the closest even weight (saving an SVG document). */
+  bakeStrokes?: boolean;
   /** What to draw, in Space coordinates (an artboard, with its bleed if asked). */
   region: Rect;
   background?: 'transparent' | RGB;
@@ -516,7 +537,7 @@ export interface SceneOptions {
 /** Drawing of one rectangle of a Space: the region's top-left corner becomes (0, 0). */
 export function buildScene(space: Space, options: SceneOptions): Scene {
   const { region } = options;
-  const ctx: Context = { resources: options.resources, liveText: options.liveText === true, world: IDENTITY };
+  const ctx: Context = { resources: options.resources, liveText: options.liveText === true, world: IDENTITY, bakeStrokes: options.bakeStrokes !== false };
   const layers: readonly Layer[] = space.layers;
   const ops: SceneOp[] = [];
   for (const layer of layers) {

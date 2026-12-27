@@ -104,6 +104,16 @@ export function findModifier(appearance: Appearance, modId: string): ModifierIns
   return null;
 }
 
+/**
+ * The centred round stroke that, drawn with the silhouette, grows it by `spread` for an effect: along the path of
+ * a fill, or past the edge of a stroke. `outline`: the stroke was outlined, so its own contour is what grows.
+ */
+export function spreadStroke(item: Extract<AppearanceItem, { kind: 'fill' | 'stroke' }>, outline: unknown, spread: number): StrokeStyle {
+  let reach = 0;
+  if (item.kind === 'stroke' && !outline) reach = item.stroke.align === 'center' ? item.stroke.width : item.stroke.align === 'outside' ? item.stroke.width * 2 : 0;
+  return { ...defaultStroke(), width: reach + spread * 2, join: 'round', cap: 'round' };
+}
+
 /** A deep copy of an appearance whose modifier instances get fresh ids (Eyedropper, new-object look). */
 export function cloneAppearance(appearance: Appearance, ids: IdGenerator): Appearance {
   const copy = JSON.parse(JSON.stringify(appearance)) as Appearance;

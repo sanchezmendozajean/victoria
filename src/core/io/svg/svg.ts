@@ -5,7 +5,7 @@ import { geometryBounds, nodeGeometry } from '../../geometry/geometry';
 import type { Rect } from '../../geometry/rect';
 import { createClipGroup, createCompound, createEllipse, createGroup, createPath, createRect, createText, defaultStroke } from '../../model/factory';
 import type { IdGenerator } from '../../model/ids';
-import { IDENTITY, multiply, scaling, translation } from '../../model/matrix';
+import { IDENTITY, linearScale, multiply, scaling, translation } from '../../model/matrix';
 import type { Anchor, Appearance, AppearanceItem, BlendMode, Gradient, GradientStop, ImageResource, Matrix, Node, Paint, ParagraphStyle, StrokeStyle, TextRun, TextStyle } from '../../model/types';
 import { hashBytes } from '../imageStore';
 import { sniffImage } from '../imageInfo';
@@ -722,6 +722,22 @@ function geometryBoundsOf(node: Node): Rect | null {
   return geometry ? geometryBounds(geometry) : null;
 }
 
+/**
+ * In SVG a stroke scales with the transforms above it; here its weight is a page measure, so it takes their scale.
+ * Gradient strokes keep it: they are drawn inside the object's matrix.
+ */
+function strokesToPage(nodes: readonly Node[], parent: Matrix): void {
+  for (const node of nodes) {
+    const world = multiply(parent, node.transform);
+    const scale = linearScale(world);
+    for (const item of node.appearance.items) {
+      if (item.kind !== 'stroke' || item.paint.type !== 'solid') continue;
+      item.stroke = { ...item.stroke, width: item.stroke.width * scale, dash: item.stroke.dash ? item.stroke.dash.map((v) => v * scale) : null };
+    }
+    if (node.type === 'group' || node.type === 'clipGroup') strokesToPage(node.children.filter((c): c is Node => 'transform' in c), world);
+  }
+}
+
 // ── Entry point ─────────────────────────────────────────────────────────────────
 
 /** Size of the artboard and the matrix that takes SVG user units onto it (1 unit = 1 pt for px and unitless sizes). */
@@ -783,6 +799,7 @@ export function importSvg(source: string | Uint8Array, ids: IdGenerator): SvgImp
   const full = rootTransform ? multiply(matrix, rootTransform) : matrix;
   const nodes = elementsOf(root).flatMap((child) => convert(child, rootStyle, ctx));
   if (full.some((v, i) => v !== IDENTITY[i])) for (const node of nodes) node.transform = multiply(full, node.transform);
+  strokesToPage(nodes, IDENTITY);
   if (nodes.length === 0) warnings.push({ code: 'size', detail: 'empty' });
   return { width, height, nodes, gradients: ctx.gradients, images: ctx.images, warnings };
 }

@@ -110,6 +110,8 @@ type AppearanceItem =
 
 **Apariencia de un grupo (como Illustrator).** Un grupo nace **sin** relleno ni trazo. Los que se le añaden en el panel Apariencia se pintan sobre la **silueta unida** de todo lo que contiene (los hijos conservan su propia apariencia): los que quedan debajo de la fila **Contenido** se pintan detrás de los hijos y los que quedan encima, delante. La fila Contenido se arrastra como cualquier otra. Los paneles Relleno y Trazo, con un grupo seleccionado, siguen cambiando la apariencia de los objetos que contiene. Un grupo con Buscatrazos en vivo se pinta como una sola forma y no tiene fila Contenido. Las formas y trazados no tienen zona «Todo el objeto»: sus modificadores de objeto se listan al final, y se mueven entre filas arrastrándolos (a un relleno o trazo, o al espacio libre de la lista para que actúen sobre todo).
 
+**Grosor del trazo.** `width` y `dash` de un trazo de color sólido son medidas de la página, sin importar la transformación del objeto, igual en el lienzo, la exportación y la impresión. En SVG el trazo sí escala con las transformaciones: al escribir se divide entre la escala y al leer se multiplica. Con escala desigual o sesgo, la exportación dibuja el contorno fuera de la matriz (al guardar un documento SVG se usa la escala media, para no partir el objeto). Los trazos con degradado, los perfiles de ancho y las puntas de flecha sí escalan con el objeto.
+
 type Paint = { type: 'none' }
            | { type: 'solid'; color: Color }
            | { type: 'linear' | 'radial'; gradientId: string; transform: Matrix }

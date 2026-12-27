@@ -2,10 +2,11 @@ import type { Draft } from 'immer';
 import { deepClone } from '../model/deepClone';
 import { createCompound, createGroup, createPath } from '../model/factory';
 import type { IdGenerator } from '../model/ids';
-import { applyToPoint, invert, multiply, translation } from '../model/matrix';
+import { applyToPoint, invert, linearScale, multiply, translation } from '../model/matrix';
 import { locateNode } from '../model/queries';
 import type { Appearance, AppearanceItem, Document, JsonValue, ModifierInstance, Node, PathNode, Space } from '../model/types';
 import { evaluateNode } from '../modifiers/evaluate';
+import { offsetGeometry } from '../modifiers/offset';
 import type { Geometry, Params } from '../modifiers/types';
 import { combineCommands, type Command } from './command';
 import { replaceNodes } from './node';
@@ -165,6 +166,9 @@ function nodeFromGeometry(ids: IdGenerator, geometry: Geometry, like: Node, appe
 const withoutModifiers = (appearance: Appearance): AppearanceItem[] =>
   appearance.items.flatMap((i): AppearanceItem[] => (i.kind === 'modifier' ? [] : [{ ...(deepClone(i) as typeof i), modifiers: [] }]));
 
+/** A shadow's silhouette thickened by its spread (pt on the page). */
+const spreadGeometry = (geometry: Geometry, spread: number, node: Node): Geometry => (spread > 0 ? offsetGeometry(geometry, spread / linearScale(node.transform), 'round', 4) : geometry);
+
 /** A page offset as a translation inside an object's own coordinates. */
 function intoLocal(matrix: Node['transform'], dx: number, dy: number): Node['transform'] {
   const inverse = invert([matrix[0], matrix[1], matrix[2], matrix[3], 0, 0]);
@@ -177,7 +181,7 @@ function expandItems(node: Node, e: NonNullable<ReturnType<typeof evaluateNode>>
   const parts: Node[] = [];
   const shadowOf = (geometry: Geometry, fx: (typeof e.effects)[number]) => {
     if (fx.type !== 'shadow') return;
-    const shadow = nodeFromGeometry(ids, geometry, node, { items: [{ kind: 'fill', paint: { type: 'solid', color: fx.color }, opacity: fx.opacity, modifiers: [] }] }, intoLocal(node.transform, fx.dx, fx.dy));
+    const shadow = nodeFromGeometry(ids, spreadGeometry(geometry, fx.spread, node), node, { items: [{ kind: 'fill', paint: { type: 'solid', color: fx.color }, opacity: fx.opacity, modifiers: [] }] }, intoLocal(node.transform, fx.dx, fx.dy));
     if (shadow) parts.push(shadow);
   };
   for (const fx of e.effects) shadowOf(e.geometry, fx);
@@ -231,7 +235,7 @@ function expandNode(node: Node, ids: IdGenerator): Node[] | null {
     // A shadow becomes its own object under the shape (the blur is lost: there is no blur in vector geometry).
     const shadow = nodeFromGeometry(
       ids,
-      e.geometry,
+      spreadGeometry(e.geometry, effect.spread, node),
       node,
       { items: [{ kind: 'fill', paint: { type: 'solid', color: effect.color }, opacity: effect.opacity, modifiers: [] }] },
       multiply(translation(effect.dx, effect.dy), node.transform),

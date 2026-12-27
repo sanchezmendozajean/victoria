@@ -1,48 +1,4 @@
-import {
-  boundsInParent,
-  frameOf,
-  colorToCss,
-  intersects,
-  invert,
-  isLayer,
-  nodeGeometry,
-  renderGeometry,
-  evaluateNode,
-  groupPaint,
-  type Evaluated,
-  isGroupShape,
-  segmentsOf,
-  alignedDash,
-  arrowheadAt,
-  sortStops,
-  colorBetween,
-  subPathLength,
-  trimSegments,
-  variableWidthOutline,
-  WIDTH_PROFILES,
-  type Segment,
-  type SubPath,
-  type Vec2,
-  transformRect,
-  visibleRect,
-  type Appearance,
-  type AppearanceEffect,
-  type Artboard,
-  type BlendMode,
-  type ImageNode,
-  type ImageStore,
-  type Layer,
-  type LayerChild,
-  type Node,
-  type GroupNode,
-  type Paint,
-  type Rect,
-  type Resources,
-  type Space,
-  type StrokeStyle,
-  type TraceInfo,
-  type Viewport,
-} from '../../core';
+import { boundsInParent, frameOf, colorToCss, intersects, invert, isLayer, nodeGeometry, renderGeometry, evaluateNode, groupPaint, type Evaluated, isGroupShape, segmentsOf, alignedDash, arrowheadAt, sortStops, colorBetween, subPathLength, trimSegments, variableWidthOutline, WIDTH_PROFILES, type Segment, type SubPath, type Vec2, transformRect, visibleRect, type Appearance, type AppearanceEffect, type Artboard, type BlendMode, type ImageNode, type ImageStore, type Layer, type LayerChild, type Node, type GroupNode, type Paint, type Rect, type Resources, type Space, type StrokeStyle, type TraceInfo, type Viewport, spreadStroke } from '../../core';
 import { bitmapFor } from './imageCache';
 import type { CanvasTheme } from './theme';
 
@@ -410,19 +366,28 @@ function scratchFor(main: CanvasRenderingContext2D): CanvasRenderingContext2D | 
  * canvas, so only the shadow shows. With several fills and strokes (`union`) the silhouette is first merged
  * into one opaque layer, so the shadow is cast once by the whole and overlaps do not darken it.
  */
-function paintEffects(env: Env, effects: readonly CastEffect[], alpha: number, draw: (e: Env) => void, union = false): void {
+function paintEffects(env: Env, effects: readonly CastEffect[], alpha: number, draw: (e: Env, spread: number) => void, union = false): void {
   const { ctx } = env;
   const t = ctx.getTransform();
   // Like stroke weights, effect distances are what the dialog says on the page, whatever the object's matrix.
   const scale = env.strokeScale;
-  const layer = union ? scratchFor(ctx) : null;
-  if (layer) {
-    layer.setTransform(t);
-    layer.fillStyle = '#000';
-    layer.strokeStyle = '#000';
-    draw({ ...env, ctx: layer });
-  }
+  let layer: CanvasRenderingContext2D | null = null;
+  let layerSpread = -1;
   for (const effect of effects) {
+    // A thickened silhouette overlaps its own fill, so it is merged into one layer too.
+    if ((union || effect.spread > 0) && effect.spread !== layerSpread) {
+      layer = scratchFor(ctx);
+      layerSpread = effect.spread;
+      if (layer) {
+        layer.setTransform(t);
+        layer.fillStyle = '#000';
+        layer.strokeStyle = '#000';
+        draw({ ...env, ctx: layer }, effect.spread);
+      }
+    } else if (!union && effect.spread === 0) {
+      layer = null;
+      layerSpread = -1;
+    }
     ctx.save();
     ctx.globalAlpha = 1;
     const dx = effect.type === 'shadow' ? effect.dx : 0;
@@ -438,19 +403,20 @@ function paintEffects(env: Env, effects: readonly CastEffect[], alpha: number, d
       ctx.setTransform(t.a, t.b, t.c, t.d, t.e + OFFSCREEN, t.f);
       ctx.fillStyle = '#000';
       ctx.strokeStyle = '#000';
-      draw(env);
+      draw(env, effect.spread);
     }
     ctx.restore();
   }
 }
 
 /** A fill or stroke as a solid silhouette (what a shadow is cast from). */
-function paintSilhouette(env: Env, item: Extract<Appearance['items'][number], { kind: 'fill' | 'stroke' }>, path: Path2D, rule: CanvasFillRule, outline: Path2D | null): void {
+function paintSilhouette(env: Env, item: Extract<Appearance['items'][number], { kind: 'fill' | 'stroke' }>, path: Path2D, rule: CanvasFillRule, outline: Path2D | null, spread: number): void {
   const { ctx } = env;
   if (item.paint.type === 'none' || item.opacity <= 0 || item.visible === false) return;
   if (item.kind === 'fill') ctx.fill(path, rule);
   else if (outline) ctx.fill(outline, 'nonzero');
   else strokeUniform(ctx, path, item.stroke, rule, null, true, env.strokeScale);
+  if (spread > 0) strokeUniform(ctx, item.kind === 'stroke' && outline ? outline : path, spreadStroke(item, outline, spread), rule, null, true, env.strokeScale);
 }
 
 function paintAppearance(env: Env, path: Path2D, rule: CanvasFillRule, appearance: Appearance, alpha: number, subpaths: readonly SubPath[] = [], evaluated?: Evaluated | null): void {
@@ -472,11 +438,11 @@ function paintAppearance(env: Env, path: Path2D, rule: CanvasFillRule, appearanc
   withBlur(env, evaluated?.effects ?? [], () => {
     if (casts.length > 0) {
       const visible = appearance.items.filter((i) => i.kind !== 'modifier' && i.paint.type !== 'none' && i.opacity > 0 && i.visible !== false).length;
-      paintEffects(env, casts, alpha, (e) => {
+      paintEffects(env, casts, alpha, (e, spread) => {
         appearance.items.forEach((item, index) => {
           if (item.kind === 'modifier') return;
           const sh = shapeOf(index);
-          paintSilhouette(e, item, sh.path, sh.rule, sh.outline);
+          paintSilhouette(e, item, sh.path, sh.rule, sh.outline, spread);
         });
       }, visible > 1);
     }
@@ -486,7 +452,7 @@ function paintAppearance(env: Env, path: Path2D, rule: CanvasFillRule, appearanc
       withBlur(env, sh.effects, () => {
         // Effects of this fill or stroke alone are cast by it only.
         const own = sh.effects.filter(isCast);
-        if (own.length > 0) paintEffects(env, own, alpha * item.opacity, (e) => paintSilhouette(e, item, sh.path, sh.rule, sh.outline));
+        if (own.length > 0) paintEffects(env, own, alpha * item.opacity, (e, spread) => paintSilhouette(e, item, sh.path, sh.rule, sh.outline, spread));
         if (item.kind === 'fill' && (item.paint.type === 'linear' || item.paint.type === 'radial')) {
           if (fillGradient(env, sh.path, sh.rule, item.paint, alpha * item.opacity)) return;
         }

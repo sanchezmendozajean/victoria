@@ -286,7 +286,7 @@ export const removeUnusedGradients = (): Command => ({
 export const hasNode = (space: Space, id: string): boolean => locateNode(space, id) !== null;
 
 /** The lengths (pt on the page) among the parameters of the effects. */
-const EFFECT_LENGTHS: { [modifierId: string]: readonly string[] } = { 'drop-shadow': ['dx', 'dy', 'blur'], 'outer-glow': ['blur'], blur: ['radius'] };
+const EFFECT_LENGTHS: { [modifierId: string]: readonly string[] } = { 'drop-shadow': ['dx', 'dy', 'blur', 'spread'], 'outer-glow': ['blur', 'spread'], blur: ['radius'] };
 
 function scaleEffects(node: Draft<Node>, factor: number): void {
   for (const item of node.appearance.items) {

@@ -1213,6 +1213,7 @@
   "modifier.param.dx": "Desplazamiento X",
   "modifier.param.dy": "Desplazamiento Y",
   "modifier.param.blur": "Desenfoque",
+  "modifier.param.spread": "Extensión",
   "modifier.param.color": "Color",
   "modifier.option.absolute": "Absoluto",
   "modifier.option.relative": "Relativo",

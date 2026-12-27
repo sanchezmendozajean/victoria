@@ -257,7 +257,7 @@ function effectMargin(node: Node): number {
   let m = 0;
   const e = evaluateNode(node);
   const all = [...(e?.effects ?? []), ...[...(e?.items.values() ?? [])].flatMap((it) => it.effects)];
-  for (const fx of all) m = Math.max(m, fx.type === 'shadow' ? Math.hypot(fx.dx, fx.dy) + fx.blur * 2 : fx.blur * 2);
+  for (const fx of all) m = Math.max(m, fx.type === 'shadow' ? Math.hypot(fx.dx, fx.dy) + fx.blur * 2 + fx.spread : fx.blur * 2 + (fx.type === 'glow' ? fx.spread : 0));
   return m;
 }
 

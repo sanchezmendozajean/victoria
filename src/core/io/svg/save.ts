@@ -19,7 +19,7 @@ export function writeDocumentSvg(document: Document, images: ImageStore, options
   const space = getActiveSpace(document);
   const board = space.artboards[0];
   if (!board) throw new Error('The document has no artboard');
-  const scene = buildScene(space, { resources: document.resources, region: artboardRegion(board, false), liveText: options.textAsOutlines !== true });
+  const scene = buildScene(space, { resources: document.resources, region: artboardRegion(board, false), liveText: options.textAsOutlines !== true, bakeStrokes: false });
   const formats: Record<string, ImageResource['format']> = Object.fromEntries(Object.entries(document.resources.images).map(([hash, r]) => [hash, r.format]));
   return writeSvg(scene, images, { ...(options.minify === undefined ? {} : { minify: options.minify }), structure: 'semantic', imageFormats: formats });
 }

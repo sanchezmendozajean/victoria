@@ -13,17 +13,18 @@ export const dropShadow: ModifierDef = {
   icon: 'drop-shadow',
   category: 'stylize',
   affectsGeometry: false,
-  defaults: { mode: 'multiply', opacity: 75, dx: 5, dy: 5, blur: 5, color: '#000000' },
+  defaults: { mode: 'multiply', opacity: 75, dx: 5, dy: 5, blur: 5, spread: 0, color: '#000000' },
   schema: [
     { type: 'select', key: 'mode', options: ['normal', 'multiply'] },
     { type: 'number', key: 'opacity', unit: 'percent', min: 0, max: 100, step: 1, decimals: 0, slider: true },
     { type: 'number', key: 'dx', unit: 'length', step: 1, decimals: 2 },
     { type: 'number', key: 'dy', unit: 'length', step: 1, decimals: 2 },
     { type: 'number', key: 'blur', unit: 'length', min: 0, step: 1, decimals: 2 },
+    { type: 'number', key: 'spread', unit: 'length', min: 0, step: 1, decimals: 2 },
     { type: 'color', key: 'color' },
   ],
   apply(_input, params) {
-    return { effect: { type: 'shadow', color: color(params, 'color', { model: 'rgb', values: [0, 0, 0] }), opacity: num(params, 'opacity', 75) / 100, dx: num(params, 'dx', 5), dy: num(params, 'dy', 5), blur: Math.max(0, num(params, 'blur', 5)) } };
+    return { effect: { type: 'shadow', color: color(params, 'color', { model: 'rgb', values: [0, 0, 0] }), opacity: num(params, 'opacity', 75) / 100, dx: num(params, 'dx', 5), dy: num(params, 'dy', 5), blur: Math.max(0, num(params, 'blur', 5)), spread: Math.max(0, num(params, 'spread', 0)) } };
   },
 };
 
@@ -32,14 +33,15 @@ export const outerGlow: ModifierDef = {
   icon: 'outer-glow',
   category: 'stylize',
   affectsGeometry: false,
-  defaults: { mode: 'screen', color: '#ffe066', opacity: 75, blur: 8 },
+  defaults: { mode: 'screen', color: '#ffe066', opacity: 75, blur: 8, spread: 0 },
   schema: [
     { type: 'color', key: 'color' },
     { type: 'number', key: 'opacity', unit: 'percent', min: 0, max: 100, step: 1, decimals: 0, slider: true },
     { type: 'number', key: 'blur', unit: 'length', min: 0, step: 1, decimals: 2 },
+    { type: 'number', key: 'spread', unit: 'length', min: 0, step: 1, decimals: 2 },
   ],
   apply(_input, params) {
-    return { effect: { type: 'glow', color: color(params, 'color', { model: 'rgb', values: [255, 224, 102] }), opacity: num(params, 'opacity', 75) / 100, blur: Math.max(0, num(params, 'blur', 8)) } };
+    return { effect: { type: 'glow', color: color(params, 'color', { model: 'rgb', values: [255, 224, 102] }), opacity: num(params, 'opacity', 75) / 100, blur: Math.max(0, num(params, 'blur', 8)), spread: Math.max(0, num(params, 'spread', 0)) } };
   },
 };
 
