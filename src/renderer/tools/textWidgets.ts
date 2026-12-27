@@ -116,7 +116,9 @@ export function createTextWidgets() {
 
     press(event: CanvasPointerEvent, host: ToolHost): boolean {
       const widget = textWidgetAt(textWidgetsOf(host), event.doc, host.view.zoom);
-      if (!widget || widget.kind !== 'bracket' || !widget.node.pathOptions) return false;
+      // The convert circle acts on double click: the first click is taken so it does not pick what lies behind.
+      if (widget?.kind === 'convert') return true;
+      if (!widget || !widget.node.pathOptions) return false;
       const hit = projectFraction(widget.node, widget.world, event.doc);
       drag = { widget, key: host.gestureKey(), screen: event.screen, started: false, grabbed: hit?.fraction ?? 0, startOptions: { ...widget.node.pathOptions } };
       return true;

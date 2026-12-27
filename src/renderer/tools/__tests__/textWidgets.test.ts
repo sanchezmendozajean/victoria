@@ -58,10 +58,16 @@ describe('text widgets of the Selection tool', () => {
     // The circle sits just to the right of the text.
     {
       const w = textWidgetsOf(t.host).find((x) => x.kind === 'convert')!;
+      // A real double click starts with a plain one, which must leave the text selected.
+      click(tool, t, w.pos.x, w.pos.y);
+      expect(t.session.selection.ids).toEqual([node.id]);
       tool.onPointerDown(ev(w.pos.x, w.pos.y, { clickCount: 2 }), t.host);
       tool.onPointerUp(ev(w.pos.x, w.pos.y), t.host);
       expect(get(t, node.id).kind).toBe('area');
       const w2 = textWidgetsOf(t.host).find((x) => x.kind === 'convert')!;
+      // A real double click starts with a plain one, which must leave the text selected.
+      click(tool, t, w2.pos.x, w2.pos.y);
+      expect(t.session.selection.ids).toEqual([node.id]);
       tool.onPointerDown(ev(w2.pos.x, w2.pos.y, { clickCount: 2 }), t.host);
       tool.onPointerUp(ev(w2.pos.x, w2.pos.y), t.host);
       expect(get(t, node.id).kind).toBe('point');
