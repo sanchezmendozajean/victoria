@@ -1,6 +1,6 @@
 # Changelog
 
-## Sin publicar — Arrastre fluido de calcos
+## 1.2.11 — Arrastre fluido de calcos y recortes
 - **Selección**: mover un calco u otro objeto con miles de trazados ya no congela la interfaz; durante el arrastre se desplaza una imagen del objeto y al soltar se redibuja.
 - **Paneles y cuadro delimitador**: dejan de recalcularse objeto por objeto en cada movimiento.
 - **Máscara de recorte**: usar un grupo o un grupo de recorte como máscara ya no deja la forma en blanco; recorta con su contorno.
