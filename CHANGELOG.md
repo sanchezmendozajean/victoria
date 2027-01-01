@@ -4,6 +4,7 @@
 - **Selección**: mover un calco u otro objeto con miles de trazados ya no congela la interfaz; durante el arrastre se desplaza una imagen del objeto y al soltar se redibuja.
 - **Paneles y cuadro delimitador**: dejan de recalcularse objeto por objeto en cada movimiento.
 - **Máscara de recorte**: usar un grupo o un grupo de recorte como máscara ya no deja la forma en blanco; recorta con su contorno.
+- **Apariencia**: sobre el indicador de color el cursor es la flecha, no la mano.
 - **Cursor**: se quitó el resaltado del contorno al pasar sobre un objeto.
 
 ## 1.2.10 — Alineación de texto y ajuste al duplicar

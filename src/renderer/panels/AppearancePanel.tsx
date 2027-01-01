@@ -245,7 +245,7 @@ export function AppearancePanel() {
         <span className="vc-appearance__name" data-testid="appearance-name">{(key ? t(key) : mod.modifierId).replace(/…$/, '')}</span>
         {swatchColor && (
           <span data-testid="appearance-modifier-chip">
-            <PaintChip paint={{ type: 'solid', color: swatchColor }} resources={ctx.resources as Resources} size={14} />
+            <span className="vc-appearance__chip"><PaintChip paint={{ type: 'solid', color: swatchColor }} resources={ctx.resources as Resources} size={14} /></span>
           </span>
         )}
         <button type="button" className="vc-layerrow__btn" aria-label={t('appearance.edit')} {...tip(t('appearance.edit'))} onClick={(e) => { e.stopPropagation(); editModifier(node.id, mod.id, mod.modifierId); }}>
@@ -280,6 +280,7 @@ export function AppearancePanel() {
         <Icon id={item.kind === 'fill' ? 'fill' : 'stroke'} size={14} className="vc-field__icon" />
         <span className="vc-appearance__name">{item.kind === 'fill' ? t('appearance.fill') : t('appearance.stroke')}</span>
         <span
+          className="vc-appearance__chip"
           data-testid="appearance-chip"
           onDoubleClick={(e) => {
             e.stopPropagation();

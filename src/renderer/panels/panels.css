@@ -932,6 +932,11 @@
   padding-left: 28px;
   background: color-mix(in srgb, var(--bg-input) 85%, var(--text) 4%);
 }
+/* The colour indicator is not a handle: a draggable row keeps the arrow over it. */
+.vc-appearance__chip {
+  display: inline-flex;
+  cursor: default;
+}
 .vc-appearance__row[data-drop-key] {
   cursor: grab;
   touch-action: none;
