@@ -1,7 +1,7 @@
 import { invert } from '../model/matrix';
 import type { Layer, Matrix, Node, Space, Vec2 } from '../model/types';
 import { applyToPoint } from '../model/matrix';
-import { hasFill, hitGeometry, nodeGeometry, strokesOf } from './geometry';
+import { clipGeometry, hasFill, hitGeometry, strokesOf } from './geometry';
 import { distanceToOutline, flattenGeometry, pointInFill } from './hit';
 import { indexFor, insideIsolation, type IndexItem } from './spatial-index';
 
@@ -39,7 +39,7 @@ function toLocal(world: Matrix, p: Vec2): { point: Vec2; scale: number } | null 
 
 function insideMask(item: IndexItem, p: Vec2, tolerance: number): boolean {
   return item.clips.every((clip) => {
-    const geometry = nodeGeometry(clip.mask);
+    const geometry = clipGeometry(clip.mask);
     const local = toLocal(clip.world, p);
     if (!geometry || !local) return false;
     const flat = flattenGeometry(geometry, tolerance / local.scale / 4 || 0.01);
@@ -122,7 +122,7 @@ function maskHits(space: Space, p: Vec2, tolerance: number, isolation: string, i
   const near: Hit[] = [];
   for (const item of indexFor(space).maskItems) {
     if (item.ancestors[item.ancestors.length - 1]?.id !== isolation || (item.locked && !includeLocked)) continue;
-    const geometry = hitGeometry(item.node);
+    const geometry = item.node.type === 'group' || item.node.type === 'clipGroup' ? clipGeometry(item.node) : hitGeometry(item.node);
     const local = toLocal(item.world, p);
     if (!geometry || !local || local.scale === 0 || !insideMask(item, p, tolerance)) continue;
     const tolLocal = tolerance / local.scale;

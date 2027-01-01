@@ -2,7 +2,7 @@ import { spreadStroke } from '../model/appearance';
 import type { FillRule } from '../geometry/booleans';
 import { evaluateNode, groupPaint, type Evaluated } from '../modifiers/evaluate';
 import type { AppearanceEffect } from '../modifiers/types';
-import { isGroupShape, nodeGeometry, renderGeometry, boundsInParent, type NodeGeometry } from '../geometry/geometry';
+import { clipGeometry, isGroupShape, renderGeometry, boundsInParent, type NodeGeometry } from '../geometry/geometry';
 import { segmentsOf, type Segment, type SubPath } from '../geometry/path';
 import { intersects, transformRect, type Rect } from '../geometry/rect';
 import { alignedDash, arrowheadAt, subPathLength, trimSegments, variableWidthOutline, WIDTH_PROFILES } from '../geometry/stroke';
@@ -476,7 +476,7 @@ function nodeOps(node: Node, cull: Rect, parent: Context): SceneOp | null {
       break;
     case 'clipGroup': {
       const [mask, ...rest] = node.children;
-      const geometry = mask ? nodeGeometry(mask) : null;
+      const geometry = mask ? clipGeometry(mask) : null;
       if (!mask || !geometry) return null;
       const clipPath = { path: pathOfSubPaths(geometry.subpaths, geometry.fillRule), matrix: mask.transform };
       // The clipping path can be given a fill (behind the content) and a stroke (over it), as the canvas draws them.

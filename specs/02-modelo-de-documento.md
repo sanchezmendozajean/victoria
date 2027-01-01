@@ -86,7 +86,7 @@ Una forma viva se convierte en `path` al editar sus nodos con Selección directa
 
 ### Group / ClipGroup
 
-`children: Node[]`. En `clipGroup` el primer hijo es la máscara.
+`children: Node[]`. En `clipGroup` el primer hijo es la máscara. La máscara puede ser un grupo (también otro grupo de recorte): recorta con el conjunto de sus contornos visibles (de un recorte interior, solo su máscara), sin pintar nada de lo que tiene dentro; al liberarla vuelve intacta.
 
 ### Text
 

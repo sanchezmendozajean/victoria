@@ -1,4 +1,4 @@
-import { boundsInParent, frameOf, colorToCss, intersects, invert, isLayer, nodeGeometry, renderGeometry, evaluateNode, groupPaint, type Evaluated, isGroupShape, segmentsOf, alignedDash, arrowheadAt, sortStops, colorBetween, subPathLength, trimSegments, variableWidthOutline, WIDTH_PROFILES, type Segment, type SubPath, type Vec2, transformRect, visibleRect, type Appearance, type AppearanceEffect, type Artboard, type BlendMode, type ImageNode, type ImageStore, type Layer, type LayerChild, type Node, type GroupNode, type Paint, type Rect, type Resources, type Space, type StrokeStyle, type TraceInfo, type Viewport, spreadStroke } from '../../core';
+import { boundsInParent, frameOf, colorToCss, intersects, invert, isLayer, clipGeometry, renderGeometry, evaluateNode, groupPaint, type Evaluated, isGroupShape, segmentsOf, alignedDash, arrowheadAt, sortStops, colorBetween, subPathLength, trimSegments, variableWidthOutline, WIDTH_PROFILES, type Segment, type SubPath, type Vec2, transformRect, visibleRect, type Appearance, type AppearanceEffect, type Artboard, type BlendMode, type ImageNode, type ImageStore, type Layer, type LayerChild, type Node, type GroupNode, type Paint, type Rect, type Resources, type Space, type StrokeStyle, type TraceInfo, type Viewport, spreadStroke } from '../../core';
 import { bitmapFor } from './imageCache';
 import type { CanvasTheme } from './theme';
 
@@ -533,7 +533,8 @@ function drawNode(env: Env, node: Node, cull: Rect, layer: Layer, alpha: number,
       break;
     case 'clipGroup': {
       const [mask, ...rest] = node.children;
-      const maskPath = mask ? pathFor(mask) : null;
+      const clip = mask ? clipGeometry(mask) : null;
+      const maskPath = mask && clip ? (mask.type === 'group' || mask.type === 'clipGroup' ? pathOfShape(clip) : pathFor(mask)) : null;
       if (mask && maskPath) {
         // The clipping path can be given a fill (behind the content) and a stroke (over it), like any path.
         const paintMask = (kinds: readonly string[]) => {
@@ -552,7 +553,7 @@ function drawNode(env: Env, node: Node, cull: Rect, layer: Layer, alpha: number,
         ctx.save();
         const saved = ctx.getTransform();
         ctx.transform(...mask.transform);
-        ctx.clip(maskPath, nodeGeometry(mask)?.fillRule ?? 'nonzero');
+        ctx.clip(maskPath, clip?.fillRule ?? 'nonzero');
         ctx.setTransform(saved);
         drawChildren(env, rest, localCull, layer, a, inIsolation);
         ctx.restore();

@@ -1,5 +1,5 @@
-import { multiply, linearScale } from '../model/matrix';
-import type { Appearance, Layer, LayerChild, Matrix, Node, StrokeStyle } from '../model/types';
+import { applyToPoint, multiply, linearScale } from '../model/matrix';
+import type { Appearance, Layer, LayerChild, Matrix, Node, StrokeStyle, Vec2 } from '../model/types';
 import { isLayer } from '../model/queries';
 import { applyCornerRadii } from './anchors';
 import { subPathBounds, type SubPath } from './path';
@@ -63,6 +63,40 @@ export const setRenderOverride = (override: RenderOverride | null): void => {
 export const isGroupShape = (node: Node): boolean => renderOverride?.groupAsShape(node) === true;
 /** Contours to paint and pick: the evaluated ones when the object has modifiers, else the base contours. */
 export const renderGeometry = (node: Node): NodeGeometry | null => renderOverride?.geometry(node) ?? nodeGeometry(node);
+
+const groupClips = new WeakMap<Node, NodeGeometry | null>();
+
+/**
+ * The contour a clipping mask cuts with, in the mask's own coordinates. A group used as a mask cuts with everything
+ * it shows: its visible objects together (of a clipping group inside it, its mask only).
+ */
+export function clipGeometry(mask: Node): NodeGeometry | null {
+  if (mask.type !== 'group' && mask.type !== 'clipGroup') return renderGeometry(mask);
+  const known = groupClips.get(mask);
+  if (known !== undefined) return known;
+  const subpaths: NodeGeometry['subpaths'] = [];
+  let fillRule: NodeGeometry['fillRule'] = 'nonzero';
+  /** Text contours change when a font finishes loading, so they are not kept. */
+  let keep = true;
+  const visit = (node: Node, matrix: Matrix): void => {
+    if (node.type === 'group' || node.type === 'clipGroup') {
+      for (const child of node.type === 'clipGroup' ? node.children.slice(0, 1) : node.children) {
+        if (child.visible) visit(child, multiply(matrix, child.transform));
+      }
+      return;
+    }
+    if (node.type === 'text') keep = false;
+    const geometry = renderGeometry(node);
+    if (!geometry) return;
+    if (geometry.fillRule === 'evenodd') fillRule = 'evenodd';
+    const at = (p: Vec2) => applyToPoint(matrix, p);
+    for (const sub of geometry.subpaths) subpaths.push({ closed: sub.closed, anchors: sub.anchors.map((a) => ({ ...a, p: at(a.p), in: a.in && at(a.in), out: a.out && at(a.out) })) });
+  };
+  visit(mask, [1, 0, 0, 1, 0, 0]);
+  const result = subpaths.length > 0 ? { subpaths, fillRule } : null;
+  if (keep && Object.isFrozen(mask)) groupClips.set(mask, result);
+  return result;
+}
 
 export function nodeGeometry(node: Node): NodeGeometry | null {
   if (node.type === 'text') return textNodeGeometry(node);
