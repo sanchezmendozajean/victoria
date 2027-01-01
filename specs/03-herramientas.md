@@ -58,7 +58,7 @@ Herramientas agrupadas se muestran como en Illustrator: triángulo en la esquina
 ## Selección (V)
 
 - Clic sobre relleno o trazo selecciona el objeto (o grupo completo). Clic en vacío deselecciona.
-- Mayús+clic añade/quita. Arrastre en vacío = marco de selección (toca = selecciona).
+- Mayús+clic añade/quita. Arrastre en vacío = marco de selección (toca = selecciona). De un recorte solo cuenta lo visible: lo que oculta la máscara no se toca.
 - **Cuadro delimitador** con 8 tiradores: arrastrar escala; Mayús = proporcional; Alt = desde el centro. Fuera de una esquina (cursor curvo) = rotar; Mayús = pasos de 45°.
 - Arrastrar objeto = mover; Mayús restringe a 45°; **Alt+arrastrar = duplicar**. Si el punto agarrado pasa sobre un nodo, cae exactamente en él y el cursor se vuelve blanco; al duplicar cuentan también los nodos del original. Ctrl+D = repetir última transformación.
 - La caja delimitadora gira con el objeto. **Objeto › Transformar › Restablecer cuadro delimitador** la vuelve a alinear con la página sin mover ni cambiar el objeto: la rotación pasa de su transformación a su contenido (anclas de trazados y trazados compuestos, transformaciones de los hijos de un grupo); queda una escala uniforme del mismo área para que los trazos conserven su grosor. Una línea viva se convierte en trazado en el mismo paso. Formas vivas (rectángulo, elipse…), texto e imágenes no cambian.

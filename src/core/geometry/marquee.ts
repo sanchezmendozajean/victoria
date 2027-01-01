@@ -1,6 +1,6 @@
 import type { Matrix, Node, Space, Vec2 } from '../model/types';
 import { applyToPoint } from '../model/matrix';
-import { geometricBoundsInParent, hasFill, nodeGeometry } from './geometry';
+import { clipGeometry, geometricBoundsInParent, hasFill, nodeGeometry, type NodeGeometry } from './geometry';
 import { flattenGeometry, pointInFill } from './hit';
 import { containsPoint, intersects, transformRect, type Rect } from './rect';
 import { indexFor, insideIsolation, isGeneratedIn, type IndexItem } from './spatial-index';
@@ -47,11 +47,8 @@ function segmentsCross(a: Vec2, b: Vec2, r: Rect): boolean {
   return true;
 }
 
-/** Does the painted shape of a leaf touch the rectangle (outline crossing it, or its area covering it)? */
-function touches(item: IndexItem, rect: Rect, tolerance: number, outlineOnly: boolean): boolean {
-  const geometry = nodeGeometry(item.node);
-  if (!geometry) return false;
-  const world: Matrix = item.world;
+/** Does a contour touch the rectangle (outline crossing it, or, when `area` counts, its inside covering it)? */
+function reaches(geometry: NodeGeometry, world: Matrix, rect: Rect, tolerance: number, area: boolean): boolean {
   const scale = Math.sqrt(Math.abs(world[0] * world[3] - world[1] * world[2])) || 1;
   const lines = flattenGeometry(geometry, Math.max(tolerance / scale / 4, 1e-4));
   for (const line of lines) {
@@ -62,12 +59,23 @@ function touches(item: IndexItem, rect: Rect, tolerance: number, outlineOnly: bo
       if (segmentsCross(pts[i] as Vec2, pts[(i + 1) % pts.length] as Vec2, rect)) return true;
     }
   }
-  // Fully inside a filled shape (the marquee is smaller than the shape and crosses no outline).
-  if (!outlineOnly && (item.node.type === 'image' || hasFill(item.node.appearance))) {
+  // Fully inside the shape (the marquee is smaller than it and crosses no outline).
+  if (area) {
     const inverse = invertSafe(world);
     if (inverse && pointInFill(lines, applyToPoint(inverse, { x: (rect.minX + rect.maxX) / 2, y: (rect.minY + rect.maxY) / 2 }), geometry.fillRule)) return true;
   }
   return false;
+}
+
+/** Does what is seen of a leaf touch the rectangle? What its clipping masks hide does not count. */
+function touches(item: IndexItem, rect: Rect, tolerance: number, outlineOnly: boolean): boolean {
+  const geometry = nodeGeometry(item.node);
+  if (!geometry) return false;
+  const seen = item.clips.every((clip) => {
+    const mask = clipGeometry(clip.mask);
+    return !!mask && reaches(mask, clip.world, rect, tolerance, true);
+  });
+  return seen && reaches(geometry, item.world, rect, tolerance, !outlineOnly && (item.node.type === 'image' || hasFill(item.node.appearance)));
 }
 
 function invertSafe(m: Matrix): Matrix | null {

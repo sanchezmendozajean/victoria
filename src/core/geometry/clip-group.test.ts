@@ -6,6 +6,7 @@ import { sampleDocument, sequentialIds } from '../testing/random-ops';
 import { addNode } from '../commands';
 import { clipGeometry } from './geometry';
 import { hitTest } from './hit-test';
+import { marqueeTargets } from './marquee';
 
 describe('a clipping group used as a clipping mask', () => {
   const setup = () => {
@@ -39,6 +40,14 @@ describe('a clipping group used as a clipping mask', () => {
     const geometry = clipGeometry(mask());
     expect(geometry?.subpaths).toHaveLength(1);
     expect(Math.min(...geometry!.subpaths[0]!.anchors.map((a) => a.p.x))).toBe(100);
+  });
+
+  it('a marquee over the hidden part of the content selects nothing', () => {
+    const { space } = setup();
+    const marquee = (minX: number, maxX: number) => marqueeTargets(space(), { minX, minY: 20, maxX, maxY: 60 });
+    expect(marquee(20, 60)).toEqual([]);
+    expect(marquee(80, 120)).toHaveLength(1); // across the contour
+    expect(marquee(130, 170)).toHaveLength(1); // inside it
   });
 
   it('picks the clipped content only inside that contour', () => {
