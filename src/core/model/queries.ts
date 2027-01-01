@@ -101,7 +101,7 @@ export function locateNodes(space: Space, ids: Iterable<string>, topmost = false
   const out: NodeLocation[] = [];
   if (wanted.size === 0) return out;
   const visit = (layer: Layer, siblings: LayerChild[], inside: boolean): void => {
-    for (let index = 0; index < siblings.length; index++) {
+    for (let index = 0; index < siblings.length && out.length < wanted.size; index++) {
       const child = siblings[index] as LayerChild;
       if (isLayer(child)) {
         visit(child, child.children, inside);
@@ -110,7 +110,8 @@ export function locateNodes(space: Space, ids: Iterable<string>, topmost = false
       const hit = wanted.has(child.id);
       if (hit && !(topmost && inside)) out.push({ node: child, layer, siblings, index });
       const inner = childrenOf(child);
-      if (inner) visit(layer, inner, inside || hit);
+      // With `topmost` nothing inside a listed node is wanted: a selected group of thousands is not walked.
+      if (inner && !(topmost && hit)) visit(layer, inner, inside || hit);
     }
   };
   for (const layer of space.layers) visit(layer, layer.children, false);

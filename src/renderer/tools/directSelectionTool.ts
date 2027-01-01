@@ -517,7 +517,6 @@ export function createDirectSelectionTool(id: 'tool-direct-select' | 'tool-group
       switch (state.kind) {
         case 'idle': {
           const under = host.hitAt(event.doc);
-          host.setHover(under);
           const over = hitAnchor(host, event.doc);
           // Passing over an object (or one of its anchors) inside a clipping mask shows its anchors.
           const reveal = over?.frame.owner.id ?? (under && !under.generated ? under.node.id : null);
@@ -630,8 +629,7 @@ export function createDirectSelectionTool(id: 'tool-direct-select' | 'tool-group
       return true;
     },
 
-    onLeave(host) {
-      if (state.kind === 'idle') host.setHover(null);
+    onLeave() {
       revealed = null;
     },
 
@@ -640,7 +638,6 @@ export function createDirectSelectionTool(id: 'tool-direct-select' | 'tool-group
       if (state.kind === 'drag') host.session?.rollback();
       state = { kind: 'idle' };
       host.setSnapLines(null);
-      host.setHover(null);
     },
 
     drawOverlay(ctx, host, theme) {

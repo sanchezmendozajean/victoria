@@ -428,7 +428,6 @@ export function createTextTool(id: ToolId, mode: TextToolMode): Tool {
         }
         return;
       }
-      host.setHover(host.hitAt(event.doc));
     },
 
     onPointerUp(_event, host) {
@@ -601,10 +600,6 @@ export function createTextTool(id: ToolId, mode: TextToolMode): Tool {
         finish(host);
         host.switchTool('tool-select');
       }
-    },
-
-    onLeave(host) {
-      host.setHover(null);
     },
 
     cancel(host) {

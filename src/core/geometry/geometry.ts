@@ -93,9 +93,13 @@ export function nodeGeometry(node: Node): NodeGeometry | null {
   return geometry;
 }
 
+const boundsOfGeometry = new WeakMap<NodeGeometry, Rect | null>();
 export function geometryBounds(geometry: NodeGeometry): Rect | null {
+  const known = boundsOfGeometry.get(geometry);
+  if (known !== undefined) return known;
   let rect: Rect | null = null;
   for (const sub of geometry.subpaths) rect = unionRect(rect, subPathBounds(sub));
+  boundsOfGeometry.set(geometry, rect);
   return rect;
 }
 

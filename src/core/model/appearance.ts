@@ -68,10 +68,21 @@ export function commonPaint(nodes: readonly Node[], kind: 'fill' | 'stroke'): Mi
   );
 }
 
+const strokeLists = new WeakMap<readonly Node[], Extract<PaintItem, { kind: 'stroke' }>[]>();
+/** The stroke of each node that has one, kept for frozen lists (the stroke panel asks once per field). */
+function strokeItems(nodes: readonly Node[]): Extract<PaintItem, { kind: 'stroke' }>[] {
+  let strokes = strokeLists.get(nodes);
+  if (!strokes) {
+    strokes = nodes.map((n) => primaryItem(n.appearance, 'stroke')).filter((i): i is Extract<PaintItem, { kind: 'stroke' }> => i?.kind === 'stroke');
+    if (Object.isFrozen(nodes)) strokeLists.set(nodes, strokes);
+  }
+  return strokes;
+}
+
 /** One property of the strokes of the nodes that have a stroke; defaults when none has. */
 export function commonStrokeField<K extends keyof StrokeStyle>(nodes: readonly Node[], key: K, equal: (a: StrokeStyle[K], b: StrokeStyle[K]) => boolean = Object.is): Mixed<StrokeStyle[K]> | null {
   if (nodes.length === 0) return null;
-  const strokes = nodes.map((n) => primaryItem(n.appearance, 'stroke')).filter((i): i is Extract<PaintItem, { kind: 'stroke' }> => i?.kind === 'stroke');
+  const strokes = strokeItems(nodes);
   if (strokes.length === 0) return { mixed: false, value: defaultStroke()[key] };
   return commonValue(
     strokes.map((s) => s.stroke[key]),

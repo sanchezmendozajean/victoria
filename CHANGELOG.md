@@ -1,5 +1,10 @@
 # Changelog
 
+## Sin publicar — Arrastre fluido de calcos
+- **Selección**: mover un calco u otro objeto con miles de trazados ya no congela la interfaz; durante el arrastre se desplaza una imagen del objeto y al soltar se redibuja.
+- **Paneles y cuadro delimitador**: dejan de recalcularse objeto por objeto en cada movimiento.
+- **Cursor**: se quitó el resaltado del contorno al pasar sobre un objeto.
+
 ## 1.2.10 — Alineación de texto y ajuste al duplicar
 - **Selección › Alt+arrastrar**: la copia se ajusta también a los nodos del original y el cursor se vuelve blanco sobre ellos.
 - **Texto › Alineación**: cambiar la alineación de un texto de punto ya no mueve el objeto; las líneas se alinean dentro de su caja.

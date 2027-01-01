@@ -28,7 +28,11 @@ export interface RenderOptions {
   onImageReady?: () => void;
   /** CSS px: only this part is being repainted (the caller clips to it), so the artwork outside it is skipped. */
   region?: Rect;
+  /** Move preview: draw only what is under the moved objects, the objects themselves, or what is over them. */
+  split?: { ids: ReadonlySet<string>; pass: SplitPass };
 }
+
+export type SplitPass = 'below' | 'moving' | 'above';
 
 const BLEND: Record<BlendMode, GlobalCompositeOperation> = {
   normal: 'source-over',
@@ -176,6 +180,8 @@ interface Env {
   strokeScale: number;
   images: ImageStore | undefined;
   onImageReady: (() => void) | undefined;
+  /** `passed` turns true at the first moved object, in z-order. */
+  split?: { ids: ReadonlySet<string>; pass: SplitPass; passed: boolean } | undefined;
 }
 
 function paintGeometry(env: Env, node: Node, layer: Layer, alpha: number): void {
@@ -594,12 +600,20 @@ function drawChildren(env: Env, children: readonly LayerChild[], cull: Rect, lay
       if (child.visible) drawChildren(env, child.children, cull, child, alpha, inIsolation);
       continue;
     }
+    // Only the layers' own objects are told apart: what is inside them goes with them.
+    let childEnv = env;
+    if (env.split) {
+      const moving = env.split.ids.has(child.id);
+      if (moving) env.split.passed = true;
+      if (env.split.pass !== (moving ? 'moving' : env.split.passed ? 'above' : 'below')) continue;
+      childEnv = { ...env, split: undefined };
+    }
     if (!child.visible) continue;
     const bounds = boundsInParent(child);
     if (!bounds || !intersects(bounds, cull)) continue;
     const iso = env.isolation;
     const dim = iso !== null && !inIsolation && !iso.chain.has(child.id);
-    drawNode(env, child, cull, layer, dim ? alpha * DIMMED : alpha, inIsolation || child.id === iso?.id);
+    drawNode(childEnv, child, cull, layer, dim ? alpha * DIMMED : alpha, inIsolation || child.id === iso?.id);
   }
 }
 
@@ -716,8 +730,9 @@ export function renderContent(ctx: CanvasRenderingContext2D, o: RenderOptions): 
     ctx.fillRect(0, 0, o.width, o.height);
   }
 
-  if (o.showArtboards) for (const board of o.space.artboards) drawArtboard(ctx, board, o);
-  if (o.showGrid) drawGrid(ctx, o);
+  const backdrop = !o.split || o.split.pass === 'below';
+  if (backdrop && o.showArtboards) for (const board of o.space.artboards) drawArtboard(ctx, board, o);
+  if (backdrop && o.showGrid) drawGrid(ctx, o);
 
   const raster = o.pixelPreview && !o.outline && view.zoom > 1 ? rasteriseArtwork(o) : null;
   if (raster) {
@@ -737,7 +752,7 @@ function drawArtwork(ctx: CanvasRenderingContext2D, o: RenderOptions, view: View
   ctx.transform(view.zoom, 0, 0, view.zoom, view.panX, view.panY);
   const frame = o.isolatedId ? frameOf(o.space, o.isolatedId) : null;
   const isolation = frame ? { id: o.isolatedId as string, chain: new Set([...frame.ancestors.map((n) => n.id), o.isolatedId as string]) } : null;
-  const env: Env = { ctx, resources: o.resources, outline: o.outline, dpr, strokeScale: dpr * view.zoom, isolation, images: o.images, onImageReady: o.onImageReady };
+  const env: Env = { ctx, resources: o.resources, outline: o.outline, dpr, strokeScale: dpr * view.zoom, isolation, images: o.images, onImageReady: o.onImageReady, split: o.split ? { ...o.split, passed: false } : undefined };
   // `region` is in the screen's pixels, so it does not apply to the offscreen raster of the pixel preview.
   const region = view === o.view ? o.region : undefined;
   const cull = region

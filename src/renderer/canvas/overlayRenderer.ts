@@ -2,14 +2,12 @@ import type { Guide, Matrix, Node, SnapLine, Vec2, Viewport } from '../../core';
 import { pathFor } from './contentRenderer';
 import type { CanvasTheme } from './theme';
 
-export interface HoverTarget {
+export interface OutlineTarget {
   node: Node;
   /** Local → Space matrix of the node. */
   world: Matrix;
-  /** Outline colour: the colour of the node's layer (specs/03 · Selección › Hover). */
+  /** Outline colour: the colour of the node's layer. */
   color: string;
-  /** A selected object under the cursor (a possible key object): thicker, in the accent colour, so it stands out from its selection outline. */
-  strong?: boolean;
 }
 
 export interface OverlayOptions {
@@ -21,11 +19,10 @@ export interface OverlayOptions {
   guides: readonly Guide[];
   showGuides: boolean;
   hoveredGuideId: string | null;
-  hover: HoverTarget | null;
   /** Guide being created or moved: drawn even while it is only a preview. */
   draggingGuide: { orientation: Guide['orientation']; position: number } | null;
   /** Selected objects: outlined in their layer colour. */
-  selection: HoverTarget[];
+  selection: OutlineTarget[];
   /** Smart guides to draw, with their translated labels. */
   snapLines: SnapLine[] | null;
   snapLabels: { align: string; center: string; anchor: string; path: string; intersection: string };
@@ -35,7 +32,7 @@ export interface OverlayOptions {
   drawTool: ((ctx: CanvasRenderingContext2D) => void) | null;
 }
 
-function outline(ctx: CanvasRenderingContext2D, o: OverlayOptions, target: HoverTarget): void {
+function outline(ctx: CanvasRenderingContext2D, o: OverlayOptions, target: OutlineTarget): void {
   const path = pathFor(target.node);
   if (!path) return;
   ctx.save();
@@ -45,8 +42,8 @@ function outline(ctx: CanvasRenderingContext2D, o: OverlayOptions, target: Hover
   const world = new Path2D();
   world.addPath(path, ctx.getTransform());
   ctx.setTransform(1, 0, 0, 1, 0, 0);
-  ctx.lineWidth = target.strong ? 3 * o.dpr : o.dpr;
-  ctx.strokeStyle = target.strong ? o.theme.accent : target.color;
+  ctx.lineWidth = o.dpr;
+  ctx.strokeStyle = target.color;
   ctx.stroke(world);
   ctx.restore();
 }
@@ -136,7 +133,7 @@ function drawGuideLine(ctx: CanvasRenderingContext2D, o: OverlayOptions, orienta
   ctx.stroke();
 }
 
-/** The overlay sits above the artwork and is cheap to repaint: guides, hover outline and tool previews. */
+/** The overlay sits above the artwork and is cheap to repaint: guides, selection outlines and tool previews. */
 export function renderOverlay(ctx: CanvasRenderingContext2D, o: OverlayOptions): void {
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.clearRect(0, 0, ctx.canvas.width, ctx.canvas.height);
@@ -156,7 +153,6 @@ export function renderOverlay(ctx: CanvasRenderingContext2D, o: OverlayOptions):
   }
 
   for (const target of o.selection) outline(ctx, o, target);
-  if (o.hover) outline(ctx, o, o.hover);
 
   o.drawTool?.(ctx);
   if (o.snapLines) drawSnapLines(ctx, o, o.snapLines);

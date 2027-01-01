@@ -16,6 +16,19 @@ export interface PanelContext {
   look: Look;
 }
 
+/** Every panel asks for the same targets, many times per change: they are found once. */
+let targets: { space: Space; selected: readonly string[]; ids: string[]; leaves: Node[] } | null = null;
+function targetsOf(space: Space, selected: readonly string[]): { ids: string[]; leaves: Node[] } {
+  if (targets && targets.space === space && targets.selected === selected) return targets;
+  const ids = topLevelIds(space, selected);
+  const found = paintTargets(space, ids);
+  // The same objects keep the same array (frozen), so what was worked out from them is reused: moving a group does not change them.
+  const last = targets?.leaves;
+  const leaves = last && last.length === found.length && found.every((n, i) => n === last[i]) ? last : (Object.freeze(found) as Node[]);
+  targets = { space, selected, ids, leaves };
+  return targets;
+}
+
 /** Everything a panel needs about the active document and its selection; null without a document. Re-renders on any change. */
 export function usePanelContext(): PanelContext | null {
   const documents = useDocuments();
@@ -24,7 +37,6 @@ export function usePanelContext(): PanelContext | null {
   if (!session) return null;
   const space = getActiveSpace(session.document);
   const selection = session.selection.spaceId === space.id ? session.selection : emptySelection(space.id);
-  const ids = topLevelIds(space, selection.ids);
-  const leaves = paintTargets(space, ids);
+  const { ids, leaves } = targetsOf(space, selection.ids);
   return { session, space, resources: session.document.resources, selection, ids, leaves, look: lookOf(leaves, newLook) };
 }

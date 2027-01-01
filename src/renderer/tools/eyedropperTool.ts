@@ -59,12 +59,7 @@ export function createEyedropperTool(): Tool {
       }
     },
 
-    onPointerMove(event, host) {
-      host.setHover(host.hitAt(event.doc));
-    },
+    onPointerMove() {},
     onPointerUp() {},
-    onLeave(host) {
-      host.setHover(null);
-    },
   };
 }

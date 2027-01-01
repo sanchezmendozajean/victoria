@@ -315,7 +315,6 @@ export function createFreeTransformTool(): Tool {
     if (over) {
       hoverCursor = 'pointer';
       host.setMeasure(t(`freeTransform.${over}` as const), { x: event.screen.x + 14, y: event.screen.y + 14 });
-      host.setHover(null);
       return true;
     }
     host.setMeasure(null);
@@ -323,7 +322,6 @@ export function createFreeTransformTool(): Tool {
     if (handle) {
       // A slanting side slides along itself.
       hoverCursor = currentMode === 'skew' ? (handle === 'n' || handle === 's' ? 'ew-resize' : 'ns-resize') : cursorForHandle(handle);
-      host.setHover(null);
       return true;
     }
     return false;

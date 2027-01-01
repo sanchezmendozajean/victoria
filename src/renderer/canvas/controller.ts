@@ -4,6 +4,8 @@ import {
   editWarpedText,
   exposedRects,
   frameOf,
+  framesOf,
+  nodeWorldBounds,
   plainText,
   selectOnly,
   hitTest,
@@ -43,8 +45,8 @@ import type { ShapeToolKind } from '../tools/shapeDrag';
 import type { CanvasPointerEvent, DialogSpec, Tool, ToolHost, TransformKind } from '../tools/types';
 import { askText } from '../app/TextPrompt';
 import { t } from '../i18n';
-import { renderContent, type RenderOptions } from './contentRenderer';
-import { renderOverlay, type HoverTarget } from './overlayRenderer';
+import { renderContent, type RenderOptions, type SplitPass } from './contentRenderer';
+import { renderOverlay, type OutlineTarget } from './overlayRenderer';
 import { renderRuler, RULER_SIZE } from './rulerRenderer';
 import { readCanvasTheme, type CanvasTheme } from './theme';
 import type { CanvasApi } from './api';
@@ -125,6 +127,19 @@ const COMMIT_VIEW_MS = 300;
 const WHEEL_ZOOM_SENSITIVITY = 0.0022;
 const CLICK_MS = 400;
 const MAX_SELECTION_OUTLINES = 400;
+/** A full repaint slower than this is not repeated on every step of a drag. */
+const PREVIEW_MS = 32;
+/** How far past each side of the canvas (as a share of it) the moved bitmap reaches. */
+const PREVIEW_MARGIN = 0.5;
+
+interface MoveLayers {
+  view: Viewport;
+  below: HTMLCanvasElement;
+  moving: HTMLCanvasElement | null;
+  /** CSS px of the moved bitmap's top left corner. */
+  at: Vec2;
+  above: HTMLCanvasElement;
+}
 
 type GuideDrag = { id: string | null; orientation: Guide['orientation']; position: number; fromRuler: boolean };
 
@@ -147,7 +162,6 @@ export class CanvasController implements ToolHost, CanvasApi {
   private altHeld = false;
   private inside = false;
 
-  private hover: HoverTarget | null = null;
   private snapLinesValue: SnapLine[] | null = null;
   private measureValue: { text: string; at: Vec2 } | null = null;
   private gestureCounter = 0;
@@ -167,6 +181,7 @@ export class CanvasController implements ToolHost, CanvasApi {
   private lastRenderedView: Viewport | null = null;
   private refineTimer: number | undefined;
   private commitTimer: number | undefined;
+  private movePreview: { ids: readonly string[]; offset: Vec2; layers: MoveLayers | null } | null = null;
   private readonly observer: ResizeObserver;
   private readonly cleanups: Array<() => void> = [];
 
@@ -325,23 +340,35 @@ export class CanvasController implements ToolHost, CanvasApi {
     this.invalidate('overlay');
   }
 
-  setHover(hit: Hit | null, strong = false): void {
-    let next: HoverTarget | null = hit ? { node: hit.node, world: hit.world, color: hit.layer.color, ...(strong ? { strong } : {}) } : null;
-    // Under a clip group the outline is the clipping shape, not what it hides.
-    const clip = hit?.ancestors.find((a) => a.type === 'clipGroup');
+  hitAt(doc: Vec2): Hit | null {
+    return this.hitTest(doc)[0] ?? null;
+  }
+
+  beginMovePreview(ids: readonly string[]): boolean {
+    const current = this.movePreview;
+    if (current && current.ids.length === ids.length && current.ids.every((id, i) => id === ids[i])) return true;
+    this.movePreview = null;
     const space = this.currentSpace();
-    if (hit && clip && clip.type === 'clipGroup' && space) {
-      const mask = clip.children[0];
-      const frame = frameOf(space, clip.id);
-      if (mask && frame) next = { node: mask, world: multiply(frame.world, mask.transform), color: hit.layer.color };
-    }
-    if (next?.node === this.hover?.node && next?.world === this.hover?.world && !next?.strong === !this.hover?.strong) return;
-    this.hover = next;
+    if (!space || ids.length === 0 || this.renderMs <= PREVIEW_MS || this.input?.options.pixelPreview) return false;
+    // Objects inside a group cannot be told apart from it in the bitmaps.
+    const frames = framesOf(space, ids);
+    if (ids.some((id) => frames.get(id)?.ancestors.length !== 0)) return false;
+    this.movePreview = { ids: [...ids], offset: { x: 0, y: 0 }, layers: null };
+    return true;
+  }
+
+  offsetMovePreview(offset: Vec2): void {
+    if (!this.movePreview) return;
+    this.movePreview.offset = offset;
+    this.invalidate('content');
     this.invalidate('overlay');
   }
 
-  hitAt(doc: Vec2): Hit | null {
-    return this.hitTest(doc)[0] ?? null;
+  endMovePreview(): void {
+    if (!this.movePreview) return;
+    this.movePreview = null;
+    this.snapshot = null;
+    this.invalidate('content');
   }
 
   get session(): DocumentSession | null {
@@ -542,7 +569,6 @@ export class CanvasController implements ToolHost, CanvasApi {
       return;
     }
     this.syncSpace();
-    this.hover = null;
     this.contentFromViewOnly = false;
     this.invalidate('content');
     this.invalidate('overlay');
@@ -556,7 +582,6 @@ export class CanvasController implements ToolHost, CanvasApi {
     if (id === this.currentSpaceId) return;
     this.commitViewNow();
     this.currentSpaceId = id;
-    this.hover = null;
     if (!space) return;
     this.viewValue = space.view;
     this.pendingFit = isUntouchedView(space.view);
@@ -594,7 +619,6 @@ export class CanvasController implements ToolHost, CanvasApi {
     this.tool.cancel?.(this);
     this.tool = createTool(id);
     this.tool.onActivate?.(this);
-    this.hover = null;
     this.updateCursor();
   }
 
@@ -690,6 +714,8 @@ export class CanvasController implements ToolHost, CanvasApi {
       onImageReady: () => this.invalidate('content'),
     };
 
+    if (this.movePreview && this.paintMovePreview(ctx, options, space)) return;
+
     // Heavy documents: while panning/zooming, move the last bitmap and paint only what it leaves uncovered.
     const viewOnly = this.contentFromViewOnly;
     this.contentFromViewOnly = false;
@@ -716,6 +742,51 @@ export class CanvasController implements ToolHost, CanvasApi {
     this.el.content.dataset.renderAvgMs = this.renderMs.toFixed(2);
     this.lastRenderedView = this.viewValue;
     this.snapshot = null;
+  }
+
+  /** The bitmaps are painted on the first step and again only if the view changes; after that they are just placed. */
+  private paintMovePreview(ctx: CanvasRenderingContext2D, options: RenderOptions, space: Space): boolean {
+    const preview = this.movePreview;
+    if (!preview) return false;
+    const view = this.viewValue;
+    if (!preview.layers || !sameView(preview.layers.view, view)) preview.layers = this.paintMoveLayers(options, space, preview.ids);
+    const { below, moving, above, at } = preview.layers;
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.clearRect(0, 0, this.el.content.width, this.el.content.height);
+    ctx.drawImage(below, 0, 0);
+    if (moving) ctx.drawImage(moving, (at.x + preview.offset.x * view.zoom) * this.dpr, (at.y + preview.offset.y * view.zoom) * this.dpr);
+    ctx.drawImage(above, 0, 0);
+    return true;
+  }
+
+  private paintMoveLayers(options: RenderOptions, space: Space, ids: readonly string[]): MoveLayers {
+    const view = this.viewValue;
+    const moved = new Set(ids);
+    const paint = (pass: SplitPass, width: number, height: number, at: Vec2): HTMLCanvasElement => {
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.max(1, Math.round(width * this.dpr));
+      canvas.height = Math.max(1, Math.round(height * this.dpr));
+      const target = canvas.getContext('2d');
+      if (target) renderContent(target, { ...options, width, height, view: { zoom: view.zoom, panX: view.panX - at.x, panY: view.panY - at.y }, split: { ids: moved, pass } });
+      return canvas;
+    };
+    let bounds: Rect | null = null;
+    for (const id of ids) bounds = unionRect(bounds, nodeWorldBounds(space, id, { stroke: true }) ?? bounds);
+    const mx = this.width * PREVIEW_MARGIN;
+    const my = this.height * PREVIEW_MARGIN;
+    const left = bounds ? Math.floor(Math.max(-mx, bounds.minX * view.zoom + view.panX - 2)) : 0;
+    const top = bounds ? Math.floor(Math.max(-my, bounds.minY * view.zoom + view.panY - 2)) : 0;
+    const right = bounds ? Math.ceil(Math.min(this.width + mx, bounds.maxX * view.zoom + view.panX + 2)) : 0;
+    const bottom = bounds ? Math.ceil(Math.min(this.height + my, bounds.maxY * view.zoom + view.panY + 2)) : 0;
+    const at = { x: left, y: top };
+    const none = { x: 0, y: 0 };
+    return {
+      view,
+      at,
+      below: paint('below', this.width, this.height, none),
+      moving: right > left && bottom > top ? paint('moving', right - left, bottom - top, at) : null,
+      above: paint('above', this.width, this.height, none),
+    };
   }
 
   private paintRegion(ctx: CanvasRenderingContext2D, options: RenderOptions, region: Rect): void {
@@ -757,7 +828,6 @@ export class CanvasController implements ToolHost, CanvasApi {
       guides: space?.guides ?? [],
       showGuides: input?.options.guides ?? true,
       hoveredGuideId: this.hoveredGuideId,
-      hover: this.hover,
       selection: this.selectionTargets(space),
       snapLines: this.snapLinesValue,
       snapLabels: { align: t('snap.align'), center: t('snap.center'), anchor: t('snap.anchor'), path: t('snap.path'), intersection: t('snap.intersection') },
@@ -768,12 +838,14 @@ export class CanvasController implements ToolHost, CanvasApi {
   }
 
   /** Selected objects as outlines in their layer colour (groups contribute their leaves; very large selections skip it). */
-  private selectionTargets(space: Space | null): HoverTarget[] {
+  private selectionTargets(space: Space | null): OutlineTarget[] {
     const session = this.input?.session;
     if (!space || !session || this.input?.options.hideEdges) return [];
     const selection = session.selection;
     if (selection.spaceId !== space.id) return [];
-    const out: HoverTarget[] = [];
+    const out: OutlineTarget[] = [];
+    const offset = this.movePreview?.offset;
+    const shift: Matrix = [1, 0, 0, 1, offset?.x ?? 0, offset?.y ?? 0];
     const visit = (node: Node, world: Matrix, color: string): void => {
       if (out.length > MAX_SELECTION_OUTLINES) return;
       if (node.type === 'clipGroup') {
@@ -791,7 +863,7 @@ export class CanvasController implements ToolHost, CanvasApi {
     };
     for (const id of selection.ids) {
       const frame = frameOf(space, id);
-      if (frame) visit(frame.node, frame.world, frame.layer.color);
+      if (frame) visit(frame.node, multiply(shift, frame.world), frame.layer.color);
     }
     return out.length > MAX_SELECTION_OUTLINES ? [] : out;
   }

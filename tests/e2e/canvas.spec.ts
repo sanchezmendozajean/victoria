@@ -361,7 +361,7 @@ test.describe('canvas with artwork (demo document)', () => {
     expect(await darkPixels()).toBeGreaterThan(2000);
   });
 
-  test('hover with the Selection tool outlines the object under the cursor in its layer colour', async () => {
+  test('hovering an object with the Selection tool draws no outline', async () => {
     const { page } = ctx;
     const spot = (await findPixel(page, DARK))!;
     await moveTo(page, 5, 5);
@@ -370,9 +370,6 @@ test.describe('canvas with artwork (demo document)', () => {
     // A stroke is picked by its path, not by its painted width: hover the middle of the stroke.
     const middle = await strokeMiddle(page, spot);
     await moveTo(page, middle.x, middle.y);
-    await settle(page);
-    await expect.poll(() => overlayInk(page)).toBeGreaterThan(50);
-    await moveTo(page, 5, 5);
     await settle(page);
     expect(await overlayInk(page)).toBe(0);
   });

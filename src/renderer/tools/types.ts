@@ -42,10 +42,17 @@ export interface ToolHost {
   setView(view: Viewport): void;
   invalidateOverlay(): void;
   /** Highlights the object under the cursor (null clears it). */
-  /** `strong` marks a selected object (several are selected) so its hover outline stands out from the selection outline. */
-  setHover(hit: Hit | null, strong?: boolean): void;
   /** Topmost pickable object at a document point, using a screen-sized tolerance. */
   hitAt(doc: Vec2): Hit | null;
+  /**
+   * While `ids` are only being moved, a heavy document is shown as three bitmaps (below, moved, above). True when it
+   * does: the drag then changes nothing in the document until it ends, it just places the moved bitmap.
+   * Calling it again with the same ids keeps the bitmaps.
+   */
+  beginMovePreview(ids: readonly string[]): boolean;
+  /** How far the moved objects are shown from where the document has them. */
+  offsetMovePreview(offset: Vec2): void;
+  endMovePreview(): void;
 
   readonly session: DocumentSession | null;
   /** The Space in front, null without a document. */

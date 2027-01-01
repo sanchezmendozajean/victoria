@@ -98,10 +98,7 @@ export function createCropAwareSelection(): Tool {
       }
       const over = crop ? handleUnder(host, crop, event.screen) : null;
       hoverCursor = over && crop ? cursorForTurnedHandle(over, crop.theta) : null;
-      if (over) {
-        host.setHover(null);
-        return;
-      }
+      if (over) return;
       inner.onPointerMove(event, host);
     },
 

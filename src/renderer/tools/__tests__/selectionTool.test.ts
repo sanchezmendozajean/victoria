@@ -248,23 +248,21 @@ describe('Selection tool · moving', () => {
     expect(selectedIds(t)).toEqual([a.id, b.id]);
   });
 
-  it('an object with no fill and no stroke can be made the key object by clicking its path, and is highlighted on hover', () => {
+  it('an object with no fill and no stroke can be made the key object by clicking its path', () => {
     const { t, tool } = setup();
     const ghost = t.rect(0, 0, 100, 100, { fill: false }); // no fill and no stroke
     const solid = t.rect(300, 0, 100, 100);
     t.session.select(selectOnly(t.spaceId(), [ghost.id, solid.id]));
-    tool.onPointerMove(ev(50, 0), t.host); // on the top edge of the ghost
-    expect(t.host.setHover).toHaveBeenLastCalledWith(expect.objectContaining({ id: ghost.id }), true);
-    click(tool, t, 50, 0);
+    click(tool, t, 50, 0); // on the top edge of the ghost
     expect(t.host.setKeyObject).toHaveBeenLastCalledWith(ghost.id);
   });
 
-  it('an unselected object with no fill and no stroke is highlighted on hover by its path, even under a painted object', () => {
+  it('an unselected object with no fill and no stroke is picked by its path, even under a painted object', () => {
     const { t, tool } = setup();
     const ghost = t.rect(0, 0, 100, 100, { fill: false });
     t.rect(0, 0, 100, 100); // painted, covering it
-    tool.onPointerMove(ev(50, 0), t.host);
-    expect(t.host.setHover).toHaveBeenLastCalledWith(expect.objectContaining({ id: ghost.id }), false);
+    click(tool, t, 50, 0);
+    expect(selectedIds(t)).toEqual([ghost.id]);
   });
 
   it('clicking the key object again lets go of it', () => {
@@ -656,17 +654,6 @@ describe('Selection tool · snapping', () => {
   });
 });
 
-describe('Selection tool · hover', () => {
-  it('highlights the object under the cursor and clears on leave', () => {
-    const { t, tool } = setup();
-    const a = t.rect(0, 0);
-    tool.onPointerMove(ev(50, 50), t.host);
-    expect(t.host.setHover).toHaveBeenLastCalledWith(expect.objectContaining({ id: a.id }), false);
-    tool.onLeave?.(t.host);
-    expect(t.host.setHover).toHaveBeenLastCalledWith(null);
-  });
-});
-
 describe('the bounding box turns with the object (Illustrator)', () => {
   const setupTurned = async () => {
     const { multiply, rotation, translation, orientedBounds, worldRotationOf, selectOnly, createRect } = await import('../../../core');
@@ -885,3 +872,51 @@ describe('Selection tool · Ctrl let go in the middle of a drag by an anchor', (
     expect(tool.cursor(false)).toBe(SELECT_CURSOR);
   });
 });
+
+describe('Selection tool · previewed move (heavy documents)', () => {
+  const heavy = () => {
+    const made = setup();
+    vi.mocked(made.t.host.beginMovePreview).mockReturnValue(true);
+    return made;
+  };
+
+  it('changes the document only when the drag ends, as one undo step', () => {
+    const { t, tool } = heavy();
+    const a = t.rect(0, 0);
+    const before = t.session.historyLength;
+    tool.onPointerDown(ev(50, 50), t.host);
+    tool.onPointerMove(ev(80, 50), t.host);
+    tool.onPointerMove(ev(150, 50), t.host);
+    expect(nodeX(t, a.id)).toBe(0);
+    expect(t.host.offsetMovePreview).toHaveBeenLastCalledWith({ x: 100, y: 0 });
+    tool.onPointerUp(ev(150, 50), t.host);
+    expect(nodeX(t, a.id)).toBe(100);
+    expect(t.session.historyLength).toBe(before + 1);
+  });
+
+  it('Escape drops the move without undoing what was done before', () => {
+    const { t, tool } = heavy();
+    const a = t.rect(0, 0);
+    const before = t.session.historyLength;
+    tool.onPointerDown(ev(50, 50), t.host);
+    tool.onPointerMove(ev(150, 50), t.host);
+    tool.onKey?.('Escape', t.host);
+    expect(nodeX(t, a.id)).toBe(0);
+    expect(t.session.historyLength).toBe(before);
+  });
+
+  it('Alt+drag leaves the original and moves the copy in one step', () => {
+    const { t, tool } = heavy();
+    const a = t.rect(0, 0);
+    const before = t.session.historyLength;
+    tool.onPointerDown(ev(50, 50), t.host);
+    tool.onPointerMove(ev(90, 50, { altKey: true }), t.host);
+    tool.onPointerMove(ev(150, 50, { altKey: true }), t.host);
+    tool.onPointerUp(ev(150, 50, { altKey: true }), t.host);
+    const [copy] = selectedIds(t);
+    expect(nodeX(t, a.id)).toBe(0);
+    expect(nodeX(t, copy as string)).toBe(100);
+    expect(t.session.historyLength).toBe(before + 1);
+  });
+});
+

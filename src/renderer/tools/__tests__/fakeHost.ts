@@ -51,7 +51,9 @@ export function createTestHost(init: HostInit = {}) {
       host.view = v;
     }),
     invalidateOverlay: vi.fn(),
-    setHover: vi.fn(),
+    beginMovePreview: vi.fn(() => false),
+    offsetMovePreview: vi.fn(),
+    endMovePreview: vi.fn(),
     hitAt: (doc: Vec2): Hit | null => host.hitTest(doc)[0] ?? null,
     session,
     get space(): Space {

@@ -33,12 +33,7 @@ export function createScissorsTool(): Tool {
       session.run(splitPaths(space.id, [{ pathId: hit.path.id, pieces }]), selectOnly(space.id, picked));
     },
 
-    onPointerMove(event, host) {
-      host.setHover(host.hitAt(event.doc));
-    },
+    onPointerMove() {},
     onPointerUp() {},
-    onLeave(host) {
-      host.setHover(null);
-    },
   };
 }

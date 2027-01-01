@@ -28,6 +28,7 @@ import {
   type Matrix,
   type Node,
   type Rect,
+  type Space,
   type Vec2,
 } from '../../core';
 import { t } from '../i18n';
@@ -57,7 +58,7 @@ import { isolatedCompound, pickedSubPaths, subPathAt, subPathSelection, subPaths
 type State =
   | { kind: 'idle' }
   | { kind: 'press'; screen: Vec2; doc: Vec2; target: Node | null; wasSelected: boolean; shift: boolean; alt: boolean }
-  | { kind: 'move'; doc: Vec2; ids: string[]; bounds: Rect; key: string; applied: Vec2; originals: string[]; duplicated: boolean; /** Anchors to snap to, read once: those of the other objects, and for a copy also the originals'. */ anchorPoints?: Vec2[]; copyAnchorPoints?: Vec2[] }
+  | { kind: 'move'; doc: Vec2; ids: string[]; bounds: Rect; key: string; applied: Vec2; /** The move the document already has; behind `applied` while a heavy drag only shows a preview. */ committed: Vec2; ran: boolean; preview: boolean; originals: string[]; duplicated: boolean; /** Anchors to snap to, read once: those of the other objects, and for a copy also the originals'. */ anchorPoints?: Vec2[]; copyAnchorPoints?: Vec2[] }
   | { kind: 'scale'; handle: HandleId; box: OrientedBox; start: Vec2; ids: string[]; key: string; applied: Matrix }
   | { kind: 'rotate'; center: Vec2; start: Vec2; ids: string[]; key: string; applied: Matrix; angle: number; baseTheta: number }
   | { kind: 'marquee'; screen: Vec2; doc: Vec2; current: Vec2; shift: boolean };
@@ -99,6 +100,9 @@ export function createSelectionTool(id: ToolId = 'tool-select'): Tool {
   let sticky: { key: string; theta: number } | null = null;
   const idsKey = (ids: readonly string[]) => [...ids].sort().join('|');
 
+  /** Measuring walks every object in the selection, and the box is asked for on every repaint. */
+  let measured: { space: Space; key: string; box: OrientedBox | null } | null = null;
+
   /** The oriented box of the current selection (turning live while a rotation drags several objects). */
   const boxFor = (host: ToolHost, ids: string[]): OrientedBox | null => {
     if (!host.space) return null;
@@ -109,7 +113,9 @@ export function createSelectionTool(id: ToolId = 'tool-select'): Tool {
     }
     let theta = sticky && sticky.key === idsKey(ids) ? sticky.theta : 0;
     if (state.kind === 'rotate' && ids.length > 1) theta = state.baseTheta + state.angle;
-    return orientedBoxOf(host.space, ids, theta);
+    const key = `${theta}|${ids.join('|')}`;
+    if (measured?.space !== host.space || measured.key !== key || !Object.isFrozen(host.space)) measured = { space: host.space, key, box: orientedBoxOf(host.space, ids, theta) };
+    return measured.box;
   };
 
   /** What the box holds and transforms: the top-level selected objects, or the picked sub-paths of an isolated compound path. */
@@ -147,7 +153,7 @@ export function createSelectionTool(id: ToolId = 'tool-select'): Tool {
       return;
     }
     anchorSnapped = false;
-    state = { kind: 'move', doc: press.doc, ids, bounds, key: host.gestureKey(), applied: { x: 0, y: 0 }, originals: ids, duplicated: false };
+    state = { kind: 'move', doc: press.doc, ids, bounds, key: host.gestureKey(), applied: { x: 0, y: 0 }, committed: { x: 0, y: 0 }, ran: false, preview: false, originals: ids, duplicated: false };
   }
 
   function move(event: CanvasPointerEvent, host: ToolHost, s: Extract<State, { kind: 'move' }>): void {
@@ -155,14 +161,18 @@ export function createSelectionTool(id: ToolId = 'tool-select'): Tool {
     if (!session || !host.space) return;
     // Alt is read on every move, so it can be pressed or released mid-drag (as in Illustrator).
     const copy = event.altKey;
-    if (copy !== s.duplicated && (s.duplicated || s.applied.x !== 0 || s.applied.y !== 0)) {
+    if (copy !== s.duplicated && (s.duplicated || s.ran)) {
       // The gesture so far is undone: the originals go back to where they were pressed.
+      host.endMovePreview();
       session.rollback();
       const compound = isolatedCompound(host);
       session.select(compound ? subPathSelection(host.space.id, compound, compound.node.children.filter((p) => s.originals.includes(p.id))) : selectOnly(host.space.id, s.originals));
       s.ids = s.originals;
       s.duplicated = false;
+      s.ran = false;
+      s.preview = false;
       s.applied = { x: 0, y: 0 };
+      s.committed = { x: 0, y: 0 };
     }
     const space = host.space; // read again: the rollback may have replaced the document
     if (!space) return;
@@ -187,8 +197,7 @@ export function createSelectionTool(id: ToolId = 'tool-select'): Tool {
       }
       if (anchorSnapped) host.setSnapLines(null);
     }
-    const step = { x: delta.x - s.applied.x, y: delta.y - s.applied.y };
-    if (step.x === 0 && step.y === 0 && s.duplicated === copy) return;
+    if (delta.x === s.applied.x && delta.y === s.applied.y && s.duplicated === copy) return;
 
     const compound = isolatedCompound(host);
     if (copy && !s.duplicated && compound) {
@@ -205,11 +214,27 @@ export function createSelectionTool(id: ToolId = 'tool-select'): Tool {
       session.run(duplicateNodes(space.id, s.ids, clones, translation(delta.x, delta.y), `${s.key}`), selectOnly(space.id, clones.map((c) => c.id)));
       s.ids = clones.map((c) => c.id);
       s.duplicated = true;
-    } else {
-      runTransform(host, s.ids, translation(step.x, step.y), s.key, false);
+    }
+    const added = copy && !s.ran;
+    if (added) {
+      // The copies were just made, already in place.
+      s.committed = delta;
+      s.ran = true;
     }
     s.applied = delta;
+    s.preview = !compound && host.beginMovePreview(s.ids);
+    if (s.preview) host.offsetMovePreview({ x: delta.x - s.committed.x, y: delta.y - s.committed.y });
+    else if (!added) commitMove(host, s);
     host.setMeasure(`Δx: ${formatLength(delta.x, host.units)}  Δy: ${formatLength(delta.y, host.units)}`, event.screen);
+  }
+
+  /** Brings the document up to where the dragged objects are shown. */
+  function commitMove(host: ToolHost, s: Extract<State, { kind: 'move' }>): void {
+    const step = { x: s.applied.x - s.committed.x, y: s.applied.y - s.committed.y };
+    if (step.x === 0 && step.y === 0) return;
+    runTransform(host, s.ids, translation(step.x, step.y), s.key, false);
+    s.committed = s.applied;
+    s.ran = true;
   }
 
   function transformStep(host: ToolHost, ids: string[], key: string, next: Matrix, applied: Matrix): void {
@@ -304,7 +329,7 @@ export function createSelectionTool(id: ToolId = 'tool-select'): Tool {
     const space = host.space;
     if (!space) return null;
     const options = { tolerance: host.pickTolerance, isolation: host.isolation };
-    // Any object without paint is found by its path (so it highlights and can be clicked), even under painted ones.
+    // Any object without paint is found by its path (so it can be clicked), even under painted ones.
     const edge = host.outlineView ? null : hitUnpainted(space, doc, null, { ...options, edgeOnly: true })[0];
     if (edge) return edge;
     const hit = host.hitTest(doc)[0];
@@ -319,7 +344,6 @@ export function createSelectionTool(id: ToolId = 'tool-select'): Tool {
     hoverCursor = 'default';
     if (widgets.hover(event.doc, host) || textWidgets.hover(event.doc, host)) {
       hoverCursor = 'pointer';
-      host.setHover(null);
       return;
     }
     if (box && !host.options.hideEdges) {
@@ -329,9 +353,6 @@ export function createSelectionTool(id: ToolId = 'tool-select'): Tool {
       if (handle) hoverCursor = cursorForTurnedHandle(handle, box.theta);
       else if (rotateCornerAt(sbox, pointer)) hoverCursor = ROTATE_CURSOR;
     }
-    const over = hoverCursor === 'default' ? pickAt(host, event.doc) : null;
-    const selected = over ? selectedTopLevel(host) : [];
-    host.setHover(over, !!over && selected.length > 1 && selected.includes(over.ancestors[0]?.id ?? over.id));
   }
 
   return {
@@ -348,7 +369,6 @@ export function createSelectionTool(id: ToolId = 'tool-select'): Tool {
       const { session, space } = host;
       if (!session || !space) return;
       if (event.button === 0 && ctrlDown(event) && state.kind === 'idle') {
-        host.setHover(null);
         ctrlHeld = true;
         forwarded = direct;
         direct.onPointerDown(event, host);
@@ -484,6 +504,7 @@ export function createSelectionTool(id: ToolId = 'tool-select'): Tool {
       state = { kind: 'idle' };
       host.setSnapLines(null);
       host.setMeasure(null);
+      host.endMovePreview();
       if (!session || !space) return;
 
       if (finished.kind === 'press') {
@@ -494,6 +515,7 @@ export function createSelectionTool(id: ToolId = 'tool-select'): Tool {
           host.invalidateOverlay();
         }
       } else if (finished.kind === 'move') {
+        commitMove(host, finished);
         host.rememberTransform({ matrix: translation(finished.applied.x, finished.applied.y), copy: finished.duplicated });
       } else if (finished.kind === 'scale' || finished.kind === 'rotate') {
         host.rememberTransform({ matrix: finished.applied, copy: false });
@@ -536,7 +558,8 @@ export function createSelectionTool(id: ToolId = 'tool-select'): Tool {
         return;
       }
       const s = state;
-      if (s.kind === 'move' || s.kind === 'scale' || s.kind === 'rotate') {
+      host.endMovePreview();
+      if ((s.kind === 'move' && s.ran) || s.kind === 'scale' || s.kind === 'rotate') {
         host.session?.rollback();
       }
       if (s.kind !== 'idle') {
@@ -572,13 +595,11 @@ export function createSelectionTool(id: ToolId = 'tool-select'): Tool {
         ctrlHeld = false;
         // Mid-drag the gesture still owns the anchors; its pointer-up clears them.
         if (forwarded === null) clearAnchors(host);
-        host.setHover(null);
         host.invalidateOverlay();
       }
     },
 
     onLeave(host) {
-      if (state.kind === 'idle') host.setHover(null);
       direct.onLeave?.(host);
     },
 
@@ -588,11 +609,11 @@ export function createSelectionTool(id: ToolId = 'tool-select'): Tool {
       ctrlHeld = false;
       widgets.cancel(host);
       textWidgets.cancel(host);
-      if (state.kind === 'move' || state.kind === 'scale' || state.kind === 'rotate') host.session?.rollback();
+      if ((state.kind === 'move' && state.ran) || state.kind === 'scale' || state.kind === 'rotate') host.session?.rollback();
       state = { kind: 'idle' };
       host.setSnapLines(null);
       host.setMeasure(null);
-      host.setHover(null);
+      host.endMovePreview();
     },
 
     drawOverlay(ctx, host, theme) {
@@ -602,6 +623,9 @@ export function createSelectionTool(id: ToolId = 'tool-select'): Tool {
         (forwarded ?? direct).drawOverlay?.(ctx, host, theme);
         return;
       }
+      ctx.save();
+      // A previewed move is not in the document yet: the box is drawn where the objects are shown.
+      if (state.kind === 'move' && state.preview) ctx.translate((state.applied.x - state.committed.x) * host.view.zoom, (state.applied.y - state.committed.y) * host.view.zoom);
       widgets.draw(ctx, host, theme);
       textWidgets.draw(ctx, host, theme);
       if (host.keyObject && host.space && selectedTopLevel(host).includes(host.keyObject)) {
@@ -643,6 +667,7 @@ export function createSelectionTool(id: ToolId = 'tool-select'): Tool {
         ctx.restore();
         drawLinkedImageMarks(ctx, host, ids, theme.accent);
       }
+      ctx.restore();
       if (state.kind === 'marquee' && dragged(state.current, state.screen)) {
         const r = { x: Math.min(state.screen.x, state.current.x), y: Math.min(state.screen.y, state.current.y), w: Math.abs(state.current.x - state.screen.x), h: Math.abs(state.current.y - state.screen.y) };
         ctx.save();
