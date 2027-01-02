@@ -37,7 +37,7 @@ import {
 } from '../../core';
 import { t } from '../i18n';
 import { constrainTo45 } from './boxGeometry';
-import { DIRECT_ANCHOR_CURSOR, DIRECT_CURSOR } from './cursors';
+import { DIRECT_ANCHOR_CURSOR, DIRECT_CURSOR, DIRECT_OVER_CURSOR } from './cursors';
 import { createWidgetDrag } from './widgetDrag';
 import { framesNear } from './pathHits';
 import { boxOf, currentSelection, dragged, selectedTopLevel, snapDelta, snapDraggedPoint } from './shared';
@@ -186,6 +186,8 @@ export function createDirectSelectionTool(id: 'tool-direct-select' | 'tool-group
 
   /** The anchor the pointer is over while idle: drawn bigger so it can be seen and picked with one click. */
   let hovered: { frame: PathFrame; index: number } | null = null;
+  /** The pointer is over an object (no anchor) that a click would pick. */
+  let overObject = false;
 
   /** The span of a path under the pointer (within pick distance), among the given frames. */
   function hitSegment(host: ToolHost, p: Vec2, frames: PathFrame[]) {
@@ -449,7 +451,10 @@ export function createDirectSelectionTool(id: 'tool-direct-select' | 'tool-group
 
   return {
     id,
-    cursor: () => ((anchorSnapped && state.kind === 'drag') || (hovered && state.kind === 'idle') ? DIRECT_ANCHOR_CURSOR : DIRECT_CURSOR),
+    cursor: () => {
+      if ((anchorSnapped && state.kind === 'drag') || (hovered && state.kind === 'idle')) return DIRECT_ANCHOR_CURSOR;
+      return overObject && state.kind === 'idle' ? DIRECT_OVER_CURSOR : DIRECT_CURSOR;
+    },
 
     onPointerDown(event, host) {
       const { session, space } = host;
@@ -518,6 +523,7 @@ export function createDirectSelectionTool(id: 'tool-direct-select' | 'tool-group
         case 'idle': {
           const under = host.hitAt(event.doc);
           const over = hitAnchor(host, event.doc);
+          overObject = !!under && !under.generated;
           // Passing over an object (or one of its anchors) inside a clipping mask shows its anchors.
           const reveal = over?.frame.owner.id ?? (under && !under.generated ? under.node.id : null);
           if (reveal !== revealed) {

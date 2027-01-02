@@ -46,7 +46,7 @@ import {
 } from './boxGeometry';
 import { boxOf, currentSelection, dragged, selectedTopLevel, snapDelta, snapDraggedEdges, stepBetween } from './shared';
 import type { CanvasPointerEvent, Tool, ToolHost, ToolKeyEvent } from './types';
-import { ANCHOR_SNAP_CURSOR, DIRECT_ANCHOR_CURSOR, ROTATE_CURSOR, SELECT_CURSOR } from './cursors';
+import { ANCHOR_SNAP_CURSOR, DIRECT_ANCHOR_CURSOR, ROTATE_CURSOR, SELECT_CURSOR, SELECT_OVER_CURSOR } from './cursors';
 import { createWidgetDrag } from './widgetDrag';
 import { drawLinkedImageMarks } from './linkedImageMark';
 import { createDirectSelectionTool } from './directSelectionTool';
@@ -353,6 +353,9 @@ export function createSelectionTool(id: ToolId = 'tool-select'): Tool {
       if (handle) hoverCursor = cursorForTurnedHandle(handle, box.theta);
       else if (rotateCornerAt(sbox, pointer)) hoverCursor = ROTATE_CURSOR;
     }
+    if (hoverCursor !== 'default') return;
+    const hit = pickAt(host, event.doc);
+    if (hit && selectionTarget(hit, host.isolation)) hoverCursor = SELECT_OVER_CURSOR;
   }
 
   return {

@@ -1,5 +1,8 @@
 # Changelog
 
+## Sin publicar
+- **Cursor**: sobre un trazado u objeto seleccionable, la flecha muestra un punto en su muesca inferior (Selección y Selección directa).
+
 ## 1.2.11 — Arrastre fluido de calcos y recortes
 - **Selección**: mover un calco u otro objeto con miles de trazados ya no congela la interfaz; durante el arrastre se desplaza una imagen del objeto y al soltar se redibuja.
 - **Paneles y cuadro delimitador**: dejan de recalcularse objeto por objeto en cada movimiento.

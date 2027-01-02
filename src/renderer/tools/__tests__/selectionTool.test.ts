@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { cornerAnchor, createClipGroup, createCompound, createPath, pathFrameOf, selectionBounds, selectOnly, translation, type PathNode } from '../../../core';
-import { ANCHOR_SNAP_CURSOR, SELECT_CURSOR } from '../cursors';
+import { ANCHOR_SNAP_CURSOR, SELECT_CURSOR, SELECT_OVER_CURSOR } from '../cursors';
 import { createSelectionTool } from '../selectionTool';
 import { createTransformTool } from '../transformTools';
 import { click, createTestHost, drag, ev, nodeX, nodeY, selectedIds } from './fakeHost';
@@ -474,7 +474,9 @@ describe('Selection tool · bounding box (specs/03 · Selección)', () => {
     tool.onPointerMove(ev(110, -10), t.host);
     expect(tool.cursor(false)).toContain('url(');
     tool.onPointerMove(ev(50, 50), t.host);
-    expect(tool.cursor(false)).toBe(SELECT_CURSOR);
+    expect(tool.cursor(false)).toBe(SELECT_OVER_CURSOR); // over the object: the dotted arrow
+    tool.onPointerMove(ev(400, 400), t.host);
+    expect(tool.cursor(false)).toBe(SELECT_CURSOR); // empty canvas
   });
 
   it('has no handles while edges are hidden', () => {

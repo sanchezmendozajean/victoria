@@ -85,6 +85,12 @@ export const ANCHOR_SNAP_CURSOR = DIRECT_CURSOR;
 /** The white arrowhead with a small square: Direct Selection over an anchor (or about to land on one). */
 export const DIRECT_ANCHOR_CURSOR = pixelCursor(stamp(DIRECT_PIXELS, ['#####', '#ooo#', '#ooo#', '#ooo#', '#####'], { x: 11, y: 14 }, 17, 19));
 
+/** A dot in the open notch under the arrow: the pointer is over something a click would select. */
+const DOT = ['.###.', '#ooo#', '#ooo#', '#ooo#', '.###.'];
+const withDot = (rows: readonly string[]) => pixelCursor(stamp(rows, DOT, { x: 5, y: 14 }, 14, 19));
+export const SELECT_OVER_CURSOR = withDot(SELECT_PIXELS);
+export const DIRECT_OVER_CURSOR = withDot(DIRECT_PIXELS);
+
 export type PenBadge = 'new' | 'continue' | 'close' | 'add' | 'delete' | 'convert' | 'none';
 
 const BADGES: Record<PenBadge, string> = {
