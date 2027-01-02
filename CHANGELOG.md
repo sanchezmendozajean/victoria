@@ -1,6 +1,6 @@
 # Changelog
 
-## Sin publicar
+## 1.3.0 — Cursor sobre objetos seleccionables
 - **Cursor**: sobre un trazado u objeto seleccionable, la flecha muestra un punto en su muesca inferior (Selección y Selección directa).
 
 ## 1.2.11 — Arrastre fluido de calcos y recortes
